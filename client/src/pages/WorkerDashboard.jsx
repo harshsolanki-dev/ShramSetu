@@ -1,0 +1,48 @@
+import { User, CalendarCheck2, Shield } from 'lucide-react';
+import AppLayout from '@/components/layout/AppLayout';
+import { useAuth } from '@/context/AuthContext';
+
+export default function WorkerDashboard() {
+  const { user, company } = useAuth();
+
+  return (
+    <AppLayout>
+      <div className="space-y-6">
+        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+            <User className="h-3.5 w-3.5" />
+            Worker Dashboard
+          </span>
+          <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-900">
+            Welcome, {user?.name}
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Signed in under <strong>{company?.name}</strong> ({user?.email}).
+          </p>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <Shield className="h-4 w-4 text-amber-600" />
+              Your Access Scope
+            </div>
+            <p className="mt-2 text-sm text-slate-600">
+              Workers can only access their own records. Admin and Site Manager pages and APIs are blocked by the server.
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <CalendarCheck2 className="h-4 w-4 text-amber-600" />
+              Coming Next
+            </div>
+            <p className="mt-2 text-sm text-slate-600">
+              Your assigned tasks, QR + GPS attendance check-in/out, payslips, advances, and safety reporting will appear here as later modules are built.
+            </p>
+          </div>
+        </div>
+      </div>
+    </AppLayout>
+  );
+}
