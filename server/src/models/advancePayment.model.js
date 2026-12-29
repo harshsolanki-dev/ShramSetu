@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 
 export const ADVANCE_STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'PAID'];
-export const PAYMENT_METHODS = ['Cash', 'UPI', 'Bank Transfer'];
+export const PAYMENT_METHODS = ['Cash', 'UPI', 'Bank Transfer', 'Carry Forward'];
 
 const advancePaymentSchema = new mongoose.Schema(
   {
@@ -140,6 +140,16 @@ const advancePaymentSchema = new mongoose.Schema(
     paidAfterPayrollApproval: {
       type: Boolean,
       default: false,
+    },
+    carriedForwardFromMonth: {
+      type: String,
+      default: null,
+    },
+    carriedForwardFromPayrollId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Payroll',
+      default: null,
+      index: true,
     },
   },
   {

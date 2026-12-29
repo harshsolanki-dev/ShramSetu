@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 
 export const PAYROLL_STATUSES = ['draft', 'approved'];
+export const PAYMENT_STATUSES = ['unpaid', 'partly_paid', 'paid'];
 export const ADJUSTMENT_TYPES = ['bonus', 'deduction'];
 
 const adjustmentSchema = new mongoose.Schema(
@@ -165,7 +166,9 @@ const payrollSchema = new mongoose.Schema(
     paidLeavePay: { type: Number, required: true, default: 0 },
     bonusTotal: { type: Number, required: true, default: 0 },
     deductionTotal: { type: Number, required: true, default: 0 },
+    totalAdvanceEligible: { type: Number, required: true, default: 0 },
     totalAdvancePaid: { type: Number, required: true, default: 0 },
+    advanceExcessCarryForward: { type: Number, required: true, default: 0 },
     advancePaymentIds: [
       {
         type: mongoose.Schema.Types.ObjectId,
@@ -188,6 +191,7 @@ const payrollSchema = new mongoose.Schema(
             paymentDate: { type: Date, default: null },
             paymentMethod: { type: String, default: '' },
             transactionReference: { type: String, default: '' },
+            carriedForwardFromMonth: { type: String, default: null },
           },
           { _id: false }
         ),
@@ -198,6 +202,13 @@ const payrollSchema = new mongoose.Schema(
     overtimePay: { type: Number, default: 0 },
     netPay: { type: Number, required: true, default: 0 },
     finalPayableSalary: { type: Number, required: true, default: 0 },
+    amountPaid: { type: Number, required: true, default: 0 },
+    balanceDue: { type: Number, required: true, default: 0 },
+    paymentStatus: {
+      type: String,
+      enum: PAYMENT_STATUSES,
+      default: 'unpaid',
+    },
 
     adjustments: {
       type: [adjustmentSchema],

@@ -131,12 +131,14 @@ export function downloadSalarySlipPdf({ payroll, company }) {
 
     autoTable(doc, {
       startY: nextY + 3,
-      head: [['Request Date', 'Approved', 'Paid Date', 'Method / Ref', 'Deducted']],
+      head: [['Request Date', 'Approved', 'Paid Date', 'Method / Ref', 'Paid Amount']],
       body: advanceDetails.map((a) => [
         a.requestDate ? new Date(a.requestDate).toLocaleDateString('en-IN') : '—',
         inr(a.amountApproved ?? a.amountRequested),
         a.paymentDate ? new Date(a.paymentDate).toLocaleDateString('en-IN') : '—',
-        `${a.paymentMethod || '—'}${a.transactionReference ? ` (${a.transactionReference})` : ''}`,
+        `${a.paymentMethod || '—'}${a.transactionReference ? ` (${a.transactionReference})` : ''}${
+          a.carriedForwardFromMonth ? ` [Carried from ${a.carriedForwardFromMonth}]` : ''
+        }`,
         `- ${inr(a.amountPaid)}`,
       ]),
       theme: 'grid',
@@ -149,20 +151,31 @@ export function downloadSalarySlipPdf({ payroll, company }) {
   // Totals box
   nextY = doc.lastAutoTable.finalY + 6;
   const finalPayable = payroll.finalPayableSalary ?? payroll.netPay;
+  const totalRows = [
+    ['Gross Earned Salary', inr(payroll.grossPay)],
+    ['Bonus', `+ ${inr(payroll.bonusTotal)}`],
+    ['Other Deductions', `- ${inr(payroll.deductionTotal)}`],
+    ['Advance Deduction (Applied)', `- ${inr(payroll.totalAdvancePaid || 0)}`],
+  ];
+  if ((payroll.advanceExcessCarryForward || 0) > 0) {
+    totalRows.push([
+      'Excess Advance Carried Forward to Next Month',
+      inr(payroll.advanceExcessCarryForward),
+    ]);
+  }
+  totalRows.push([
+    { content: 'FINAL PAYABLE SALARY', styles: { fontStyle: 'bold', fontSize: 12, fillColor: [254, 243, 199] } },
+    { content: inr(finalPayable), styles: { fontStyle: 'bold', fontSize: 12, halign: 'right', fillColor: [254, 243, 199] } },
+  ]);
+  if (payroll.status === 'approved') {
+    totalRows.push(['Salary Paid', inr(payroll.amountPaid || 0)]);
+    totalRows.push(['Balance Due', inr(payroll.balanceDue ?? Math.max(0, finalPayable - (payroll.amountPaid || 0)))]);
+  }
   autoTable(doc, {
     startY: nextY,
     theme: 'plain',
     styles: { fontSize: 10, cellPadding: 2.5 },
-    body: [
-      ['Gross Earned Salary', inr(payroll.grossPay)],
-      ['Bonus', `+ ${inr(payroll.bonusTotal)}`],
-      ['Other Deductions', `- ${inr(payroll.deductionTotal)}`],
-      ['Advance Deduction (Paid Advances)', `- ${inr(payroll.totalAdvancePaid || 0)}`],
-      [
-        { content: 'FINAL PAYABLE SALARY', styles: { fontStyle: 'bold', fontSize: 12, fillColor: [254, 243, 199] } },
-        { content: inr(finalPayable), styles: { fontStyle: 'bold', fontSize: 12, halign: 'right', fillColor: [254, 243, 199] } },
-      ],
-    ],
+    body: totalRows,
     columnStyles: { 1: { halign: 'right' } },
   });
 

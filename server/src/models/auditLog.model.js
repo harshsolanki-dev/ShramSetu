@@ -37,6 +37,13 @@ const auditLogSchema = new mongoose.Schema(
         'advance_reject',
         'advance_pay',
         'advance_override',
+        'advance_carry_forward',
+        'salary_payment_record',
+        'salary_payment_reverse',
+        'task_reopen',
+        'task_status_update',
+        'inventory_transaction_record',
+        'inventory_transaction_reverse',
       ],
     },
     performedBy: {

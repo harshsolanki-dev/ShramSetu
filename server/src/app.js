@@ -9,9 +9,15 @@ import authRoutes from './routes/auth.routes.js';
 import advanceRoutes from './routes/advance.routes.js';
 import attendanceRoutes from './routes/attendance.routes.js';
 import healthRoutes from './routes/health.routes.js';
+import inventoryRoutes from './routes/inventory.routes.js';
+import milestoneRoutes from './routes/milestone.routes.js';
+import paymentRoutes from './routes/payment.routes.js';
 import payrollRoutes from './routes/payroll.routes.js';
 import projectRoutes from './routes/project.routes.js';
+import reportRoutes from './routes/report.routes.js';
+import safetyRoutes from './routes/safety.routes.js';
 import siteRoutes from './routes/site.routes.js';
+import taskRoutes from './routes/task.routes.js';
 import userRoutes from './routes/user.routes.js';
 import workerRoutes from './routes/worker.routes.js';
 
@@ -48,6 +54,12 @@ app.use('/api/workers', requireDbConnected, workerRoutes);
 app.use('/api/attendance', requireDbConnected, attendanceRoutes);
 app.use('/api/payrolls', requireDbConnected, payrollRoutes);
 app.use('/api/advances', requireDbConnected, advanceRoutes);
+app.use('/api/payments', requireDbConnected, paymentRoutes);
+app.use('/api/tasks', requireDbConnected, taskRoutes);
+app.use('/api/inventory', requireDbConnected, inventoryRoutes);
+app.use('/api/milestones', requireDbConnected, milestoneRoutes);
+app.use('/api/safety', requireDbConnected, safetyRoutes);
+app.use('/api/reports', requireDbConnected, reportRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

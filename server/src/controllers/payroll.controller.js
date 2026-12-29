@@ -4,8 +4,12 @@ import Attendance from '../models/attendance.model.js';
 import AuditLog from '../models/auditLog.model.js';
 import Company from '../models/company.model.js';
 import Payroll from '../models/payroll.model.js';
+import Transaction from '../models/transaction.model.js';
 import Worker from '../models/worker.model.js';
-import { getEligiblePaidAdvancesForPayroll } from '../utils/advance.js';
+import {
+  findNextUnapprovedMonth,
+  getEligiblePaidAdvancesForPayroll,
+} from '../utils/advance.js';
 import { AppError } from '../utils/errors.js';
 import {
   calculatePayrollForWorker,
@@ -14,6 +18,7 @@ import {
   hasMonthEnded,
   roundMoney,
 } from '../utils/payroll.js';
+import { computePaymentStatus } from './payment.controller.js';
 
 function assertValidObjectId(id, label = 'payroll ID') {
   if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -32,9 +37,14 @@ function summarizePayrollForAudit(p) {
     grossPay: p.grossPay,
     bonusTotal: p.bonusTotal,
     deductionTotal: p.deductionTotal,
+    totalAdvanceEligible: p.totalAdvanceEligible ?? p.totalAdvancePaid ?? 0,
     totalAdvancePaid: p.totalAdvancePaid || 0,
+    advanceExcessCarryForward: p.advanceExcessCarryForward || 0,
     finalPayableSalary: p.finalPayableSalary ?? p.netPay,
     netPay: p.netPay,
+    amountPaid: p.amountPaid || 0,
+    balanceDue: p.balanceDue ?? (p.finalPayableSalary ?? p.netPay ?? 0),
+    paymentStatus: p.paymentStatus || 'unpaid',
   };
 }
 
@@ -45,7 +55,7 @@ function recomputeAdjustmentTotals(payroll) {
     if (adj.type === 'bonus') bonus += Number(adj.amount);
     else if (adj.type === 'deduction') deduction += Number(adj.amount);
   }
-  const advanceTotal = roundMoney(
+  const eligibleAdvanceTotal = roundMoney(
     (payroll.advanceDeductionDetails || []).reduce(
       (sum, item) => sum + Number(item.amountPaid || 0),
       0
@@ -53,12 +63,24 @@ function recomputeAdjustmentTotals(payroll) {
   );
   payroll.bonusTotal = roundMoney(bonus);
   payroll.deductionTotal = roundMoney(deduction);
-  payroll.totalAdvancePaid = advanceTotal;
-  const finalPayable = roundMoney(
-    payroll.grossPay + payroll.bonusTotal - payroll.deductionTotal - payroll.totalAdvancePaid
+
+  const payableBeforeAdvances = roundMoney(
+    payroll.grossPay + payroll.bonusTotal - payroll.deductionTotal
   );
+  const capForAdvances = Math.max(0, payableBeforeAdvances);
+  const advanceDeducted = roundMoney(Math.min(capForAdvances, eligibleAdvanceTotal));
+  const excessCarryForward = roundMoney(Math.max(0, eligibleAdvanceTotal - advanceDeducted));
+  const finalPayable = roundMoney(payableBeforeAdvances - advanceDeducted);
+
+  payroll.totalAdvanceEligible = eligibleAdvanceTotal;
+  payroll.totalAdvancePaid = advanceDeducted;
+  payroll.advanceExcessCarryForward = excessCarryForward;
   payroll.finalPayableSalary = finalPayable;
   payroll.netPay = finalPayable;
+
+  const payState = computePaymentStatus(finalPayable, payroll.amountPaid || 0);
+  payroll.balanceDue = payState.balanceDue;
+  payroll.paymentStatus = payState.paymentStatus;
 }
 
 function serializePayroll(
@@ -112,13 +134,23 @@ function serializePayroll(
     paidLeavePay: p.paidLeavePay,
     bonusTotal: p.bonusTotal,
     deductionTotal: p.deductionTotal,
+    totalAdvanceEligible: p.totalAdvanceEligible ?? p.totalAdvancePaid ?? 0,
     totalAdvancePaid: p.totalAdvancePaid || 0,
+    advanceExcessCarryForward: p.advanceExcessCarryForward || 0,
     advancePaymentIds: p.advancePaymentIds || [],
     advanceDeductionDetails: p.advanceDeductionDetails || [],
     overtimeHours: p.overtimeHours || 0,
     overtimePay: p.overtimePay || 0,
     netPay: p.netPay,
     finalPayableSalary: p.finalPayableSalary ?? p.netPay,
+    amountPaid: p.amountPaid || 0,
+    balanceDue:
+      p.balanceDue ??
+      roundMoney(Math.max(0, (p.finalPayableSalary ?? p.netPay ?? 0) - (p.amountPaid || 0))),
+    paymentStatus:
+      p.paymentStatus ||
+      computePaymentStatus(p.finalPayableSalary ?? p.netPay ?? 0, p.amountPaid || 0)
+        .paymentStatus,
     adjustments: (p.adjustments || []).map((a) => ({
       id: a._id,
       type: a.type,
@@ -295,7 +327,10 @@ export async function generatePayroll(req, res) {
       month,
     });
 
-    const finalPayable = roundMoney(calc.grossPay - advData.totalAdvancePaid);
+    const eligibleAdv = roundMoney(advData.totalAdvancePaid);
+    const advanceDeducted = roundMoney(Math.min(Math.max(0, calc.grossPay), eligibleAdv));
+    const advanceExcessCarryForward = roundMoney(Math.max(0, eligibleAdv - advanceDeducted));
+    const finalPayable = roundMoney(calc.grossPay - advanceDeducted);
     const site = worker.assignedSiteId;
     const project = site?.projectId;
 
@@ -317,13 +352,18 @@ export async function generatePayroll(req, res) {
       },
       bonusTotal: 0,
       deductionTotal: 0,
-      totalAdvancePaid: advData.totalAdvancePaid,
+      totalAdvanceEligible: eligibleAdv,
+      totalAdvancePaid: advanceDeducted,
+      advanceExcessCarryForward,
       advancePaymentIds: advData.advancePaymentIds,
       advanceDeductionDetails: advData.advanceDeductionDetails,
       overtimeHours: 0,
       overtimePay: 0,
       netPay: finalPayable,
       finalPayableSalary: finalPayable,
+      amountPaid: 0,
+      balanceDue: finalPayable,
+      paymentStatus: computePaymentStatus(finalPayable, 0).paymentStatus,
       adjustments: [],
       status: 'draft',
       generatedBy: req.user._id,
@@ -454,15 +494,29 @@ export async function listPayrolls(req, res) {
 
   const totals = payrolls.reduce(
     (acc, p) => {
+      const fp = p.finalPayableSalary ?? p.netPay ?? 0;
+      const paid = p.amountPaid || 0;
+      const bal = p.balanceDue ?? roundMoney(Math.max(0, fp - paid));
       acc.grossPay = roundMoney(acc.grossPay + p.grossPay);
       acc.bonusTotal = roundMoney(acc.bonusTotal + p.bonusTotal);
       acc.deductionTotal = roundMoney(acc.deductionTotal + p.deductionTotal);
-      acc.netPay = roundMoney(acc.netPay + p.netPay);
+      acc.netPay = roundMoney(acc.netPay + fp);
+      acc.amountPaid = roundMoney(acc.amountPaid + paid);
+      acc.balanceDue = roundMoney(acc.balanceDue + bal);
       if (p.status === 'draft') acc.draftCount += 1;
       else acc.approvedCount += 1;
       return acc;
     },
-    { grossPay: 0, bonusTotal: 0, deductionTotal: 0, netPay: 0, draftCount: 0, approvedCount: 0 }
+    {
+      grossPay: 0,
+      bonusTotal: 0,
+      deductionTotal: 0,
+      netPay: 0,
+      amountPaid: 0,
+      balanceDue: 0,
+      draftCount: 0,
+      approvedCount: 0,
+    }
   );
 
   return res.json({
@@ -627,7 +681,7 @@ export async function recalculatePayroll(req, res) {
   if (payroll.finalPayableSalary < 0 && !req.body?.allowNegativeException) {
     throw new AppError(
       400,
-      'Recalculation would make final payable salary negative due to deductions/paid advances. Remove deductions or pass an authorized exception.'
+      'Recalculation would make final payable salary negative due to manual deductions. Remove deductions or pass an authorized exception.'
     );
   }
 
@@ -844,9 +898,14 @@ export async function approvePayroll(req, res) {
   }
 
   const oldValue = summarizePayrollForAudit(payroll);
+  recomputeAdjustmentTotals(payroll);
   payroll.status = 'approved';
   payroll.approvedBy = req.user._id;
   payroll.approvedAt = new Date();
+  payroll.amountPaid = roundMoney(payroll.amountPaid || 0);
+  const approvePayState = computePaymentStatus(payroll.finalPayableSalary, payroll.amountPaid);
+  payroll.balanceDue = approvePayState.balanceDue;
+  payroll.paymentStatus = approvePayState.paymentStatus;
   await payroll.save();
 
   // Lock all deducted PAID advances so they can NEVER be deducted twice across payrolls.
@@ -861,6 +920,55 @@ export async function approvePayroll(req, res) {
     );
   }
 
+  // If eligible paid advances exceeded this month's payable salary, carry the excess forward
+  // into the next unapproved month so no advance is ever lost and pay never goes negative.
+  let carriedForwardAdvance = null;
+  if (payroll.advanceExcessCarryForward > 0) {
+    const nextMonth = await findNextUnapprovedMonth({
+      companyId: req.companyId,
+      workerId: payroll.workerId,
+      startAfterMonth: payroll.month,
+    });
+
+    carriedForwardAdvance = await AdvancePayment.create({
+      companyId: req.companyId,
+      workerId: payroll.workerId,
+      projectId: payroll.projectId || null,
+      siteId: payroll.siteId || null,
+      amountRequested: payroll.advanceExcessCarryForward,
+      amountApproved: payroll.advanceExcessCarryForward,
+      amountPaid: payroll.advanceExcessCarryForward,
+      reason: `Excess advance carried forward from ${payroll.month} payroll`,
+      requestDate: new Date(),
+      salaryMonth: nextMonth,
+      status: 'PAID',
+      approvedBy: req.user._id,
+      approvedAt: new Date(),
+      paymentDate: new Date(),
+      paymentMethod: 'Carry Forward',
+      transactionReference: `CF-${payroll.month}`,
+      recordedBy: req.user._id,
+      carriedForwardFromMonth: payroll.month,
+      carriedForwardFromPayrollId: payroll._id,
+    });
+
+    await createAudit({
+      companyId: req.companyId,
+      entityType: 'advance_payment',
+      entityId: carriedForwardAdvance._id,
+      action: 'advance_carry_forward',
+      user: req.user,
+      reason: `Excess advance of ${payroll.advanceExcessCarryForward} carried forward from ${payroll.month} to ${nextMonth}`,
+      oldValue: null,
+      newValue: {
+        amountPaid: carriedForwardAdvance.amountPaid,
+        salaryMonth: nextMonth,
+        carriedForwardFromMonth: payroll.month,
+        carriedForwardFromPayrollId: payroll._id,
+      },
+    });
+  }
+
   await createAudit({
     companyId: req.companyId,
     entityId: payroll._id,
@@ -871,12 +979,21 @@ export async function approvePayroll(req, res) {
       : 'Approved and locked payroll',
     oldValue,
     newValue: summarizePayrollForAudit(payroll),
+    metadata: carriedForwardAdvance
+      ? {
+          carriedForwardAdvanceId: carriedForwardAdvance._id,
+          carriedForwardAmount: carriedForwardAdvance.amountPaid,
+          carriedForwardToMonth: carriedForwardAdvance.salaryMonth,
+        }
+      : {},
   });
 
   await payroll.populate('approvedBy', 'name');
   await payroll.populate('adjustments.addedBy', 'name');
   return res.json({
-    message: 'Payroll approved and locked. Salary slip is now available to the worker.',
+    message: carriedForwardAdvance
+      ? `Payroll approved and locked. Excess advance of ₹${carriedForwardAdvance.amountPaid.toFixed(2)} was carried forward to ${carriedForwardAdvance.salaryMonth}.`
+      : 'Payroll approved and locked. Salary slip is now available to the worker.',
     payroll: serializePayroll(payroll, { includeBreakdown: true, timeZone: policy.timezone }),
   });
 }
@@ -894,10 +1011,47 @@ export async function reopenPayroll(req, res) {
     throw new AppError(400, 'Only an approved payroll record can be reopened.');
   }
 
+  // Block reopening if any active salary payment exists for this payroll.
+  const activePaymentCount = await Transaction.countDocuments({
+    companyId: req.companyId,
+    payrollId: payroll._id,
+    type: 'salary_payment',
+    status: 'completed',
+  });
+  if ((payroll.amountPaid || 0) > 0 || activePaymentCount > 0) {
+    throw new AppError(
+      409,
+      'Cannot reopen payroll because salary payment(s) have already been recorded. Reverse all active salary payments first.'
+    );
+  }
+
+  // If this payroll generated an excess carry-forward advance, ensure it hasn't been locked in a later approved payroll.
+  const spawnedCarryForwards = await AdvancePayment.find({
+    companyId: req.companyId,
+    carriedForwardFromPayrollId: payroll._id,
+  });
+  const alreadyDeductedCf = spawnedCarryForwards.find((cf) => cf.deductedInPayrollId);
+  if (alreadyDeductedCf) {
+    throw new AppError(
+      409,
+      `Cannot reopen payroll because its carried-forward excess advance (${alreadyDeductedCf.salaryMonth}) has already been deducted in a later approved payroll.`
+    );
+  }
+  if (spawnedCarryForwards.length > 0) {
+    await AdvancePayment.deleteMany({
+      _id: { $in: spawnedCarryForwards.map((cf) => cf._id) },
+      companyId: req.companyId,
+    });
+  }
+
   const oldValue = summarizePayrollForAudit(payroll);
   payroll.status = 'draft';
   payroll.approvedBy = null;
   payroll.approvedAt = null;
+  payroll.amountPaid = 0;
+  const reopenPayState = computePaymentStatus(payroll.finalPayableSalary ?? payroll.netPay ?? 0, 0);
+  payroll.balanceDue = reopenPayState.balanceDue;
+  payroll.paymentStatus = reopenPayState.paymentStatus;
   await payroll.save();
 
   // Release advance locks belonging ONLY to this reopened payroll so recalculation stays accurate.

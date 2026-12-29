@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { PAYMENT_METHODS } from '../models/advancePayment.model.js';
+
+const MANUAL_PAYMENT_METHODS = ['Cash', 'UPI', 'Bank Transfer'];
 
 export const requestAdvanceSchema = z.object({
   amountRequested: z
@@ -43,7 +44,7 @@ export const recordAdvancePaymentSchema = z.object({
     .string({ error: 'Payment date is required' })
     .trim()
     .refine((val) => !Number.isNaN(Date.parse(val)), 'Please provide a valid payment date'),
-  paymentMethod: z.enum(PAYMENT_METHODS, {
+  paymentMethod: z.enum(MANUAL_PAYMENT_METHODS, {
     error: 'Payment method must be Cash, UPI, or Bank Transfer',
   }),
   transactionReference: z

@@ -7,6 +7,11 @@ import {
   FolderKanban,
   MapPin,
   CalendarCheck2,
+  ClipboardList,
+  Boxes,
+  TrendingUp,
+  ShieldCheck,
+  FileBarChart2,
   Banknote,
   Wallet,
   UserCircle2,
@@ -37,7 +42,12 @@ export default function AppLayout({ children }) {
       items.push(
         { to: '/admin/projects', label: 'Projects', icon: FolderKanban },
         { to: '/admin/workers', label: 'Workers', icon: HardHat },
+        { to: '/admin/tasks', label: 'Tasks', icon: ClipboardList },
         { to: '/admin/attendance', label: 'Attendance', icon: CalendarCheck2 },
+        { to: '/admin/inventory', label: 'Inventory', icon: Boxes },
+        { to: '/admin/progress', label: 'Progress', icon: TrendingUp },
+        { to: '/admin/safety', label: 'Safety', icon: ShieldCheck },
+        { to: '/admin/reports', label: 'Reports', icon: FileBarChart2 },
         { to: '/admin/payroll', label: 'Payroll', icon: Banknote, end: true },
         { to: '/admin/payroll/advances', label: 'Advance Mgmt', icon: Wallet },
         { to: '/admin/users', label: 'Users', icon: Users }
@@ -46,11 +56,17 @@ export default function AppLayout({ children }) {
       items.push(
         { to: '/manager/sites', label: 'My Sites', icon: MapPin },
         { to: '/manager/workers', label: 'My Workers', icon: HardHat },
-        { to: '/manager/attendance', label: 'Attendance', icon: CalendarCheck2 }
+        { to: '/manager/tasks', label: 'Tasks', icon: ClipboardList },
+        { to: '/manager/attendance', label: 'Attendance', icon: CalendarCheck2 },
+        { to: '/manager/inventory', label: 'Inventory', icon: Boxes },
+        { to: '/manager/progress', label: 'Progress', icon: TrendingUp },
+        { to: '/manager/safety', label: 'Safety', icon: ShieldCheck },
+        { to: '/manager/reports', label: 'Reports', icon: FileBarChart2 }
       );
     } else if (user?.role === 'worker') {
       items.push(
         { to: '/worker/attendance', label: 'Attendance', icon: CalendarCheck2 },
+        { to: '/worker/tasks', label: 'My Tasks', icon: ClipboardList },
         { to: '/worker/advances', label: 'Salary & Advance', icon: Wallet },
         { to: '/worker/slips', label: 'Salary Slips', icon: Banknote },
         { to: '/worker/profile', label: 'My Profile', icon: UserCircle2 }

@@ -6,7 +6,10 @@ import AuditLog from '../models/auditLog.model.js';
 import Payroll from '../models/payroll.model.js';
 import Worker from '../models/worker.model.js';
 import { AppError } from '../utils/errors.js';
-import { getWorkerAdvanceBalance } from '../utils/advance.js';
+import {
+  findNextUnapprovedMonth,
+  getWorkerAdvanceBalance,
+} from '../utils/advance.js';
 import { getCurrentMonthIST, getPayrollPolicy, roundMoney } from '../utils/payroll.js';
 
 function assertValidObjectId(id, label = 'advance ID') {
@@ -84,6 +87,8 @@ function serializeAdvance(adv, balance = null) {
       : null,
     deductedInPayrollId: adv.deductedInPayrollId || null,
     paidAfterPayrollApproval: Boolean(adv.paidAfterPayrollApproval),
+    carriedForwardFromMonth: adv.carriedForwardFromMonth || null,
+    carriedForwardFromPayrollId: adv.carriedForwardFromPayrollId || null,
     ...(balance ? { balance } : {}),
     createdAt: adv.createdAt,
     updatedAt: adv.updatedAt,
@@ -177,17 +182,25 @@ export async function getMyAdvances(req, res) {
       .map((a) => serializeAdvance(a)),
     monthHistory: monthAdvances.map((a) => serializeAdvance(a)),
     history: allAdvances.map((a) => serializeAdvance(a)),
-    approvedSlips: approvedSlips.map((p) => ({
-      id: p._id,
-      month: p.month,
-      grossPay: p.grossPay,
-      bonusTotal: p.bonusTotal,
-      deductionTotal: p.deductionTotal,
-      totalAdvancePaid: p.totalAdvancePaid || 0,
-      finalPayableSalary: p.finalPayableSalary ?? p.netPay,
-      status: p.status,
-      approvedAt: p.approvedAt,
-    })),
+    approvedSlips: approvedSlips.map((p) => {
+      const finalPayable = p.finalPayableSalary ?? p.netPay ?? 0;
+      const paid = p.amountPaid || 0;
+      return {
+        id: p._id,
+        month: p.month,
+        grossPay: p.grossPay,
+        bonusTotal: p.bonusTotal,
+        deductionTotal: p.deductionTotal,
+        totalAdvancePaid: p.totalAdvancePaid || 0,
+        advanceExcessCarryForward: p.advanceExcessCarryForward || 0,
+        finalPayableSalary: finalPayable,
+        amountPaid: paid,
+        balanceDue: p.balanceDue ?? roundMoney(Math.max(0, finalPayable - paid)),
+        paymentStatus: p.paymentStatus || (finalPayable <= 0 || paid >= finalPayable ? 'paid' : paid > 0 ? 'partly_paid' : 'unpaid'),
+        status: p.status,
+        approvedAt: p.approvedAt,
+      };
+    }),
   });
 }
 
@@ -581,13 +594,26 @@ export async function recordAdvancePayment(req, res) {
   }
 
   // Check if an APPROVED payroll already exists for this worker & salary month.
-  // Never silently modify an approved payroll!
+  // Never lose an advance AND never silently modify an approved payroll:
+  // carry it forward to the next unapproved month!
   const approvedPayroll = await Payroll.findOne({
     companyId: req.companyId,
     workerId: existing.workerId,
     month: existing.salaryMonth,
     status: 'approved',
   }).select('_id');
+
+  let targetSalaryMonth = existing.salaryMonth;
+  let carriedForwardFromMonth = existing.carriedForwardFromMonth || null;
+
+  if (approvedPayroll) {
+    carriedForwardFromMonth = existing.salaryMonth;
+    targetSalaryMonth = await findNextUnapprovedMonth({
+      companyId: req.companyId,
+      workerId: existing.workerId,
+      startAfterMonth: existing.salaryMonth,
+    });
+  }
 
   const updated = await AdvancePayment.findOneAndUpdate(
     { _id: id, companyId: req.companyId, status: 'APPROVED' },
@@ -600,6 +626,8 @@ export async function recordAdvancePayment(req, res) {
         transactionReference: transactionReference || '',
         recordedBy: req.user._id,
         paidAfterPayrollApproval: Boolean(approvedPayroll),
+        salaryMonth: targetSalaryMonth,
+        carriedForwardFromMonth,
       },
     },
     { returnDocument: 'after' }
@@ -612,28 +640,31 @@ export async function recordAdvancePayment(req, res) {
   await writeAudit({
     companyId: req.companyId,
     entityId: updated._id,
-    action: 'advance_pay',
+    action: approvedPayroll ? 'advance_carry_forward' : 'advance_pay',
     user: req.user,
     reason: approvedPayroll
-      ? `Recorded payment of INR ${roundedPaid} (${paymentMethod}) AFTER payroll approval — locked payroll was not modified`
+      ? `Recorded payment of INR ${roundedPaid} (${paymentMethod}) after ${carriedForwardFromMonth} payroll approval — carried forward to ${targetSalaryMonth}`
       : `Recorded payment of INR ${roundedPaid} (${paymentMethod})`,
-    oldValue: { status: 'APPROVED', amountPaid: 0 },
+    oldValue: { status: 'APPROVED', amountPaid: 0, salaryMonth: existing.salaryMonth },
     newValue: {
       status: 'PAID',
       amountPaid: roundedPaid,
       paymentDate,
       paymentMethod,
       transactionReference: transactionReference || '',
+      salaryMonth: targetSalaryMonth,
+      carriedForwardFromMonth,
       paidAfterPayrollApproval: Boolean(approvedPayroll),
     },
   });
 
   return res.json({
     message: approvedPayroll
-      ? `Payment recorded (₹${roundedPaid.toLocaleString('en-IN')}). Note: payroll for ${existing.salaryMonth} is already APPROVED and locked—reopen or handle via carry-forward if needed.`
-      : `Advance payment of ₹${roundedPaid.toLocaleString('en-IN')} recorded and marked PAID. Draft payrolls for ${existing.salaryMonth} can now be recalculated to deduct it.`,
+      ? `Payment recorded (₹${roundedPaid.toLocaleString('en-IN')}). Because ${carriedForwardFromMonth} payroll is already approved, this advance was carried forward to ${targetSalaryMonth}.`
+      : `Advance payment of ₹${roundedPaid.toLocaleString('en-IN')} recorded and marked PAID. Draft payrolls for ${targetSalaryMonth} can now be recalculated to deduct it.`,
     advance: serializeAdvance(updated),
     paidAfterPayrollApproval: Boolean(approvedPayroll),
+    carriedForwardToMonth: approvedPayroll ? targetSalaryMonth : null,
   });
 }
 

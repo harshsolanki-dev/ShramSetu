@@ -327,9 +327,19 @@ export default function AdminPayrollPage() {
                             Adv: -{money(p.totalAdvancePaid)}
                           </p>
                         )}
+                        {(p.advanceExcessCarryForward || 0) > 0 && (
+                          <p className="text-[10px] font-medium text-indigo-700">
+                            Carry fwd: {money(p.advanceExcessCarryForward)}
+                          </p>
+                        )}
                       </td>
                       <td className="px-4 py-3 font-bold text-slate-900">
                         {money(p.finalPayableSalary ?? p.netPay)}
+                        {p.status === 'approved' && (
+                          <p className="text-[11px] font-normal text-slate-500">
+                            Bal: {money(p.balanceDue ?? 0)}
+                          </p>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -343,6 +353,23 @@ export default function AdminPayrollPage() {
                             {p.status === 'approved' && <Lock className="h-3 w-3" />}
                             {p.status}
                           </span>
+                          {p.status === 'approved' && (
+                            <span
+                              className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                p.paymentStatus === 'paid'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : p.paymentStatus === 'partly_paid'
+                                  ? 'bg-sky-100 text-sky-800'
+                                  : 'bg-slate-100 text-slate-700'
+                              }`}
+                            >
+                              {p.paymentStatus === 'paid'
+                                ? 'Paid'
+                                : p.paymentStatus === 'partly_paid'
+                                ? 'Partly Paid'
+                                : 'Unpaid'}
+                            </span>
+                          )}
                           {p.isProvisional && (
                             <span
                               className="inline-flex rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-medium text-sky-800"

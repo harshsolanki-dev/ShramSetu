@@ -99,9 +99,26 @@ export default function WorkerPaySlipsPage() {
                       {money(slip.finalPayableSalary ?? slip.netPay)}
                     </h2>
                   </div>
-                  <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
-                    Approved
-                  </span>
+                  <div className="flex flex-col items-end gap-1">
+                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+                      Approved
+                    </span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        slip.paymentStatus === 'paid'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : slip.paymentStatus === 'partly_paid'
+                          ? 'bg-sky-100 text-sky-800'
+                          : 'bg-slate-100 text-slate-700'
+                      }`}
+                    >
+                      {slip.paymentStatus === 'paid'
+                        ? 'Paid'
+                        : slip.paymentStatus === 'partly_paid'
+                        ? 'Partly Paid'
+                        : 'Unpaid'}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="mt-4 grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
@@ -109,7 +126,8 @@ export default function WorkerPaySlipsPage() {
                   <span>Gross Salary: <strong>{money(slip.grossPay)}</strong></span>
                   <span>Bonuses: <strong className="text-emerald-700">+{money(slip.bonusTotal)}</strong></span>
                   <span>Other Ded.: <strong className="text-rose-600">-{money(slip.deductionTotal)}</strong></span>
-                  <span className="col-span-2">Advance Deduction: <strong className="text-orange-700">-{money(slip.totalAdvancePaid || 0)}</strong></span>
+                  <span>Advance Deduction: <strong className="text-orange-700">-{money(slip.totalAdvancePaid || 0)}</strong></span>
+                  <span>Paid / Balance: <strong>{money(slip.amountPaid || 0)} / {money(slip.balanceDue ?? 0)}</strong></span>
                 </div>
 
                 <div className="mt-4 flex justify-end border-t border-slate-100 pt-3">

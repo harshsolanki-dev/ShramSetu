@@ -338,6 +338,11 @@ export default function AdminAdvancesPage() {
                     <td className="px-4 py-3">
                       <p className="font-medium text-slate-800">{adv.salaryMonth}</p>
                       <p className="text-xs text-slate-500">{fmtDate(adv.requestDate)}</p>
+                      {adv.carriedForwardFromMonth && (
+                        <span className="mt-1 inline-flex rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-semibold text-indigo-800">
+                          Carried from {adv.carriedForwardFromMonth}
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3 font-medium text-slate-900">
                       {money(adv.amountRequested)}

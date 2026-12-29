@@ -12,6 +12,11 @@ import AdminWorkersPage from '@/pages/AdminWorkersPage';
 import AdminWorkerDetailPage from '@/pages/AdminWorkerDetailPage';
 import AdminUsersPage from '@/pages/AdminUsersPage';
 import AttendanceManagePage from '@/pages/AttendanceManagePage';
+import TasksManagePage from '@/pages/TasksManagePage';
+import InventoryPage from '@/pages/InventoryPage';
+import ProgressPage from '@/pages/ProgressPage';
+import SafetyPage from '@/pages/SafetyPage';
+import ReportsPage from '@/pages/ReportsPage';
 import AdminPayrollPage from '@/pages/AdminPayrollPage';
 import AdminPayrollDetailPage from '@/pages/AdminPayrollDetailPage';
 import AdminAdvancesPage from '@/pages/AdminAdvancesPage';
@@ -21,6 +26,7 @@ import ManagerWorkersPage from '@/pages/ManagerWorkersPage';
 import WorkerDashboard from '@/pages/WorkerDashboard';
 import WorkerProfilePage from '@/pages/WorkerProfilePage';
 import WorkerAttendancePage from '@/pages/WorkerAttendancePage';
+import WorkerTasksPage from '@/pages/WorkerTasksPage';
 import WorkerPaySlipsPage from '@/pages/WorkerPaySlipsPage';
 import WorkerAdvancesPage from '@/pages/WorkerAdvancesPage';
 import NotFoundPage from '@/pages/NotFoundPage';
@@ -101,6 +107,46 @@ export default function App() {
             }
           />
           <Route
+            path="/admin/tasks"
+            element={
+              <ProtectedRoute allowedRoles={['company_admin']}>
+                <TasksManagePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/inventory"
+            element={
+              <ProtectedRoute allowedRoles={['company_admin']}>
+                <InventoryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/progress"
+            element={
+              <ProtectedRoute allowedRoles={['company_admin']}>
+                <ProgressPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/safety"
+            element={
+              <ProtectedRoute allowedRoles={['company_admin']}>
+                <SafetyPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/reports"
+            element={
+              <ProtectedRoute allowedRoles={['company_admin']}>
+                <ReportsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/admin/payroll"
             element={
               <ProtectedRoute allowedRoles={['company_admin']}>
@@ -165,6 +211,46 @@ export default function App() {
             }
           />
           <Route
+            path="/manager/tasks"
+            element={
+              <ProtectedRoute allowedRoles={['site_manager']}>
+                <TasksManagePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/manager/inventory"
+            element={
+              <ProtectedRoute allowedRoles={['site_manager']}>
+                <InventoryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/manager/progress"
+            element={
+              <ProtectedRoute allowedRoles={['site_manager']}>
+                <ProgressPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/manager/safety"
+            element={
+              <ProtectedRoute allowedRoles={['site_manager']}>
+                <SafetyPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/manager/reports"
+            element={
+              <ProtectedRoute allowedRoles={['site_manager']}>
+                <ReportsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/worker"
             element={
               <ProtectedRoute allowedRoles={['worker']}>
@@ -177,6 +263,14 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['worker']}>
                 <WorkerAttendancePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/worker/tasks"
+            element={
+              <ProtectedRoute allowedRoles={['worker']}>
+                <WorkerTasksPage />
               </ProtectedRoute>
             }
           />

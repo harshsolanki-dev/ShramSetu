@@ -13,10 +13,36 @@ import {
   Loader2,
   RotateCcw,
   X,
+  Banknote,
+  Undo2,
+  Receipt,
 } from 'lucide-react';
 import AppLayout from '@/components/layout/AppLayout';
 import { apiRequest } from '@/lib/api';
 import { downloadSalarySlipPdf } from '@/lib/salarySlipPdf';
+import { downloadPaymentReceiptPdf } from '@/lib/paymentReceiptPdf';
+
+function todayInputIST() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
+function makeIdempotencyKey() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `pay-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function paymentStatusMeta(status) {
+  if (status === 'paid') return ['Paid', 'bg-emerald-100 text-emerald-800'];
+  if (status === 'partly_paid') return ['Partly Paid', 'bg-sky-100 text-sky-800'];
+  return ['Unpaid', 'bg-slate-100 text-slate-700'];
+}
 
 function money(val) {
   return new Intl.NumberFormat('en-IN', {
@@ -42,6 +68,7 @@ export default function AdminPayrollDetailPage() {
   const [payroll, setPayroll] = useState(null);
   const [company, setCompany] = useState(null);
   const [logs, setLogs] = useState([]);
+  const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -60,17 +87,32 @@ export default function AdminPayrollDetailPage() {
   const [showReopenModal, setShowReopenModal] = useState(false);
   const [reopenReason, setReopenReason] = useState('');
 
+  // Record salary payment modal
+  const [showPayModal, setShowPayModal] = useState(false);
+  const [payAmount, setPayAmount] = useState('');
+  const [payDate, setPayDate] = useState(todayInputIST());
+  const [payMethod, setPayMethod] = useState('Bank Transfer');
+  const [payRef, setPayRef] = useState('');
+  const [payNotes, setPayNotes] = useState('');
+  const [payIdempotencyKey, setPayIdempotencyKey] = useState('');
+
+  // Reverse salary payment modal
+  const [reverseTarget, setReverseTarget] = useState(null);
+  const [reverseReason, setReverseReason] = useState('');
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const [pRes, lRes] = await Promise.all([
+      const [pRes, lRes, payRes] = await Promise.all([
         apiRequest(`/payrolls/${id}`),
         apiRequest(`/payrolls/${id}/audit-logs`),
+        apiRequest(`/payments?payrollId=${id}`).catch(() => ({ payments: [] })),
       ]);
       setPayroll(pRes.payroll);
       setCompany(pRes.company);
       setLogs(lRes.logs || []);
+      setPayments(payRes.payments || []);
       setLeaveDays(pRes.payroll.paidLeaveDays ?? 0);
     } catch (err) {
       setError(err.message || 'Could not load payroll record.');
@@ -212,7 +254,75 @@ export default function AdminPayrollDetailPage() {
     }
   };
 
+  const openRecordPayment = () => {
+    if (!payroll) return;
+    setPayAmount(String(payroll.balanceDue ?? 0));
+    setPayDate(todayInputIST());
+    setPayMethod('Bank Transfer');
+    setPayRef('');
+    setPayNotes('');
+    setPayIdempotencyKey(makeIdempotencyKey());
+    setShowPayModal(true);
+  };
+
+  const handleRecordPayment = async (e) => {
+    e.preventDefault();
+    if (!payroll) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const data = await apiRequest('/payments', {
+        method: 'POST',
+        body: {
+          payrollId: payroll.id,
+          amount: Number(payAmount),
+          paymentDate: payDate,
+          paymentMethod: payMethod,
+          referenceNumber: payRef.trim(),
+          notes: payNotes.trim(),
+          idempotencyKey: payIdempotencyKey,
+        },
+      });
+      setShowPayModal(false);
+      setNotice(data.message);
+      await loadData();
+    } catch (err) {
+      setError(err.message || 'Could not record salary payment.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleReversePayment = async (e) => {
+    e.preventDefault();
+    if (!reverseTarget) return;
+    if (reverseReason.trim().length < 3) {
+      setError('Please enter a reason (at least 3 characters) to reverse this payment.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const data = await apiRequest(`/payments/${reverseTarget.id}/reverse`, {
+        method: 'POST',
+        body: { reason: reverseReason.trim() },
+      });
+      setReverseTarget(null);
+      setReverseReason('');
+      setNotice(data.message);
+      await loadData();
+    } catch (err) {
+      setError(err.message || 'Could not reverse salary payment.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const isLocked = payroll?.status === 'approved';
+  const hasActivePayments = (payroll?.amountPaid || 0) > 0;
+  const [payStatusLabel, payStatusClass] = paymentStatusMeta(payroll?.paymentStatus);
   const unmarkedDates = payroll?.warnings?.unmarkedDates || [];
   const missingOutDates = payroll?.warnings?.missingCheckOutDates || [];
 
@@ -267,6 +377,13 @@ export default function AdminPayrollDetailPage() {
                       {isLocked && <Lock className="h-3 w-3" />}
                       {payroll.status}
                     </span>
+                    {isLocked && (
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${payStatusClass}`}
+                      >
+                        {payStatusLabel}
+                      </span>
+                    )}
                     {payroll.isProvisional && (
                       <span className="inline-flex rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-semibold text-sky-800">
                         Provisional
@@ -324,12 +441,17 @@ export default function AdminPayrollDetailPage() {
                   ) : (
                     <button
                       type="button"
-                      disabled={busy}
+                      disabled={busy || hasActivePayments}
+                      title={
+                        hasActivePayments
+                          ? 'Reverse all active salary payments before reopening this payroll'
+                          : 'Reopen this approved payroll back to Draft'
+                      }
                       onClick={() => {
                         setReopenReason('');
                         setShowReopenModal(true);
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700 hover:bg-rose-100 disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <RotateCcw className="h-4 w-4" />
                       Reopen to Draft
@@ -393,6 +515,17 @@ export default function AdminPayrollDetailPage() {
                       </p>
                     )}
                   </div>
+                </div>
+              )}
+
+              {(payroll.advanceExcessCarryForward || 0) > 0 && (
+                <div className="mt-4 flex items-start gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-3 text-xs text-indigo-900">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
+                  <span>
+                    <strong>Excess Advance Carried Forward:</strong> Paid advances ({money(payroll.totalAdvanceEligible)}) exceed payable salary before advances. Only{' '}
+                    <strong>{money(payroll.totalAdvancePaid)}</strong> is deducted here (Final Payable = <strong>₹0.00</strong>), and the remaining{' '}
+                    <strong>{money(payroll.advanceExcessCarryForward)}</strong> is carried forward to the next unapproved month{isLocked ? ' (recorded on approval).' : ' upon approval.'}
+                  </span>
                 </div>
               )}
 
@@ -583,6 +716,149 @@ export default function AdminPayrollDetailPage() {
               )}
             </div>
 
+            {/* Salary Payments (Approved payroll only) */}
+            {isLocked && (
+              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Banknote className="h-5 w-5 text-amber-600" />
+                      <h2 className="text-base font-bold text-slate-900">
+                        Salary Payments
+                      </h2>
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${payStatusClass}`}
+                      >
+                        {payStatusLabel}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Final Payable: <strong>{money(payroll.finalPayableSalary ?? payroll.netPay)}</strong> · Paid:{' '}
+                      <strong className="text-emerald-700">{money(payroll.amountPaid || 0)}</strong> · Balance Due:{' '}
+                      <strong className="text-amber-700">{money(payroll.balanceDue ?? 0)}</strong>
+                      {hasActivePayments && (
+                        <span className="ml-2 text-rose-600">
+                          (Reopening is locked until active payments are reversed)
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busy || (payroll.balanceDue ?? 0) <= 0}
+                    onClick={openRecordPayment}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Record Payment
+                  </button>
+                </div>
+
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-slate-200 bg-slate-50 font-semibold uppercase text-slate-500">
+                    <tr>
+                      <th className="px-4 py-2.5">Date</th>
+                      <th className="px-4 py-2.5">Method</th>
+                      <th className="px-4 py-2.5">Reference / Notes</th>
+                      <th className="px-4 py-2.5">Amount</th>
+                      <th className="px-4 py-2.5">Status</th>
+                      <th className="px-4 py-2.5 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {payments.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="px-4 py-6 text-center text-slate-500">
+                          No salary payments recorded yet. Click <strong>Record Payment</strong> to record a full or partial payout.
+                        </td>
+                      </tr>
+                    ) : (
+                      payments.map((tx) => (
+                        <tr key={tx.id} className={tx.status === 'reversed' ? 'bg-rose-50/40' : ''}>
+                          <td className="px-4 py-2.5 text-slate-700">
+                            {tx.transactionDate
+                              ? new Date(tx.transactionDate).toLocaleDateString('en-IN')
+                              : '—'}
+                          </td>
+                          <td className="px-4 py-2.5 font-medium text-slate-800">
+                            {tx.paymentMethod}
+                          </td>
+                          <td className="px-4 py-2.5 text-slate-600">
+                            <p>{tx.referenceNumber || '—'}</p>
+                            {tx.notes && <p className="text-[11px] text-slate-400">{tx.notes}</p>}
+                            {tx.status === 'reversed' && (
+                              <p className="mt-0.5 text-[11px] font-medium text-rose-700">
+                                Reversed: {tx.reversalReason}
+                              </p>
+                            )}
+                          </td>
+                          <td
+                            className={`px-4 py-2.5 font-semibold ${
+                              tx.status === 'reversed'
+                                ? 'text-slate-400 line-through'
+                                : 'text-emerald-700'
+                            }`}
+                          >
+                            {money(tx.amount)}
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <span
+                              className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                tx.status === 'reversed'
+                                  ? 'bg-rose-100 text-rose-700'
+                                  : 'bg-emerald-100 text-emerald-800'
+                              }`}
+                            >
+                              {tx.status === 'reversed' ? 'Reversed' : 'Completed'}
+                            </span>
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <div className="flex justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  downloadPaymentReceiptPdf({
+                                    payment: {
+                                      ...tx,
+                                      payroll: {
+                                        finalPayableSalary:
+                                          payroll.finalPayableSalary ?? payroll.netPay,
+                                        amountPaid: payroll.amountPaid || 0,
+                                        balanceDue: payroll.balanceDue ?? 0,
+                                      },
+                                    },
+                                    company,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 rounded border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                              >
+                                <Receipt className="h-3.5 w-3.5" />
+                                Receipt
+                              </button>
+                              {tx.status === 'completed' && (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => {
+                                    setReverseTarget(tx);
+                                    setReverseReason('');
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-medium text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                                >
+                                  <Undo2 className="h-3.5 w-3.5" />
+                                  Reverse
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
             {/* Advance Payment Details */}
             <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3.5">
@@ -630,7 +906,14 @@ export default function AdminPayrollDetailPage() {
                         <td className="px-4 py-2 text-slate-700">
                           {a.paymentDate ? new Date(a.paymentDate).toLocaleDateString('en-IN') : '—'}
                         </td>
-                        <td className="px-4 py-2 text-slate-700">{a.paymentMethod || '—'}</td>
+                        <td className="px-4 py-2 text-slate-700">
+                          {a.paymentMethod || '—'}
+                          {a.carriedForwardFromMonth && (
+                            <span className="ml-1.5 inline-flex rounded-full bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-800">
+                              Carried from {a.carriedForwardFromMonth}
+                            </span>
+                          )}
+                        </td>
                         <td className="px-4 py-2 text-slate-500">{a.transactionReference || '—'}</td>
                       </tr>
                     ))
@@ -730,6 +1013,176 @@ export default function AdminPayrollDetailPage() {
           </>
         )}
       </div>
+      {/* Record Salary Payment Modal */}
+      {showPayModal && payroll && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Record Salary Payment</h2>
+                <p className="text-xs text-slate-500">
+                  {payroll.workerSnapshot?.name} · {payroll.month} · Balance Due:{' '}
+                  <strong>{money(payroll.balanceDue ?? 0)}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPayModal(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <form onSubmit={handleRecordPayment} className="mt-4 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-medium text-slate-700">
+                    Amount (INR)
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="0.01"
+                    max={payroll.balanceDue ?? 0}
+                    step="any"
+                    value={payAmount}
+                    onChange={(e) => setPayAmount(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700">
+                    Payment Date
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={payDate}
+                    onChange={(e) => setPayDate(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700">
+                  Payment Method
+                </label>
+                <select
+                  value={payMethod}
+                  onChange={(e) => setPayMethod(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                >
+                  <option value="Bank Transfer">Bank Transfer</option>
+                  <option value="UPI">UPI</option>
+                  <option value="Cash">Cash</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700">
+                  Reference / UTR{' '}
+                  <span className="font-normal text-slate-400">(optional)</span>
+                </label>
+                <input
+                  type="text"
+                  value={payRef}
+                  onChange={(e) => setPayRef(e.target.value)}
+                  placeholder="UTR / UPI ref / cash voucher no."
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700">
+                  Notes <span className="font-normal text-slate-400">(optional)</span>
+                </label>
+                <input
+                  type="text"
+                  value={payNotes}
+                  onChange={(e) => setPayNotes(e.target.value)}
+                  placeholder="e.g. Part 1 salary payout"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowPayModal(false)}
+                  className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
+                >
+                  {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+                  Confirm Payment
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Reverse Payment Modal */}
+      {reverseTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Reverse Salary Payment</h2>
+                <p className="text-xs text-slate-500">
+                  Amount: <strong>{money(reverseTarget.amount)}</strong> · {reverseTarget.paymentMethod}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReverseTarget(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+              Payments are never deleted. Reversing marks this transaction as <strong>Reversed</strong>, creates a reversal ledger entry, restores the payroll balance due, and saves your reason in the Audit Log.
+            </p>
+            <form onSubmit={handleReversePayment} className="mt-4 space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-700">
+                  Reason for reversal (required)
+                </label>
+                <textarea
+                  required
+                  minLength={3}
+                  rows={3}
+                  value={reverseReason}
+                  onChange={(e) => setReverseReason(e.target.value)}
+                  placeholder="e.g. Entered wrong UTR / paid wrong amount"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setReverseTarget(null)}
+                  className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+                >
+                  {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+                  Confirm Reversal
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {showReopenModal && payroll && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
           <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">

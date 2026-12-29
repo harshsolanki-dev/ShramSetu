@@ -10,11 +10,13 @@ import {
   CheckCircle2,
   XCircle,
   Banknote,
+  Receipt,
 } from 'lucide-react';
 import AppLayout from '@/components/layout/AppLayout';
 import { useAuth } from '@/context/AuthContext';
 import { apiRequest } from '@/lib/api';
 import { downloadSalarySlipPdf } from '@/lib/salarySlipPdf';
+import { downloadPaymentReceiptPdf } from '@/lib/paymentReceiptPdf';
 
 function money(val) {
   return new Intl.NumberFormat('en-IN', {
@@ -59,6 +61,7 @@ export function AdvanceStatusBadge({ status }) {
 export default function WorkerAdvancesPage() {
   const { company } = useAuth();
   const [data, setData] = useState(null);
+  const [salaryPayments, setSalaryPayments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [notLinked, setNotLinked] = useState(false);
   const [error, setError] = useState('');
@@ -73,8 +76,12 @@ export default function WorkerAdvancesPage() {
     setError('');
     setNotLinked(false);
     try {
-      const res = await apiRequest('/advances/my');
+      const [res, payRes] = await Promise.all([
+        apiRequest('/advances/my'),
+        apiRequest('/payments/my').catch(() => ({ payments: [] })),
+      ]);
       setData(res);
+      setSalaryPayments(payRes.payments || []);
     } catch (err) {
       if (err.status === 404) setNotLinked(true);
       else setError(err.message || 'Could not load salary and advance information.');
@@ -329,6 +336,11 @@ export default function WorkerAdvancesPage() {
                         <td className="px-4 py-3">
                           <p className="font-medium text-slate-900">{fmtDate(adv.requestDate)}</p>
                           <p className="text-xs text-slate-500">{adv.salaryMonth}</p>
+                          {adv.carriedForwardFromMonth && (
+                            <span className="mt-0.5 inline-flex rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-semibold text-indigo-800">
+                              Carried from {adv.carriedForwardFromMonth}
+                            </span>
+                          )}
                         </td>
                         <td className="px-4 py-3 text-slate-800">{money(adv.amountRequested)}</td>
                         <td className="px-4 py-3 text-slate-700">
@@ -378,13 +390,14 @@ export default function WorkerAdvancesPage() {
                     <th className="px-4 py-3">Other Ded.</th>
                     <th className="px-4 py-3">Advance Ded.</th>
                     <th className="px-4 py-3">Final Payable</th>
+                    <th className="px-4 py-3">Payment Status</th>
                     <th className="px-4 py-3 text-right">Slip</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {data.approvedSlips.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                      <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
                         No approved salary slips yet.
                       </td>
                     </tr>
@@ -395,9 +408,36 @@ export default function WorkerAdvancesPage() {
                         <td className="px-4 py-3">{money(s.grossPay)}</td>
                         <td className="px-4 py-3 text-emerald-700">+{money(s.bonusTotal)}</td>
                         <td className="px-4 py-3 text-rose-600">-{money(s.deductionTotal)}</td>
-                        <td className="px-4 py-3 text-orange-700">-{money(s.totalAdvancePaid)}</td>
+                        <td className="px-4 py-3 text-orange-700">
+                          -{money(s.totalAdvancePaid)}
+                          {(s.advanceExcessCarryForward || 0) > 0 && (
+                            <p className="text-[10px] text-indigo-700">
+                              Carry fwd: {money(s.advanceExcessCarryForward)}
+                            </p>
+                          )}
+                        </td>
                         <td className="px-4 py-3 font-bold text-slate-900">
                           {money(s.finalPayableSalary)}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                              s.paymentStatus === 'paid'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : s.paymentStatus === 'partly_paid'
+                                ? 'bg-sky-100 text-sky-800'
+                                : 'bg-slate-100 text-slate-700'
+                            }`}
+                          >
+                            {s.paymentStatus === 'paid'
+                              ? 'Paid'
+                              : s.paymentStatus === 'partly_paid'
+                              ? 'Partly Paid'
+                              : 'Unpaid'}
+                          </span>
+                          <p className="mt-0.5 text-[11px] text-slate-500">
+                            Paid: {money(s.amountPaid || 0)} · Bal: {money(s.balanceDue ?? 0)}
+                          </p>
                         </td>
                         <td className="px-4 py-3 text-right">
                           <button
@@ -407,6 +447,83 @@ export default function WorkerAdvancesPage() {
                           >
                             <Download className="h-3.5 w-3.5" />
                             PDF
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Salary Payment History + Receipt PDF */}
+            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+              <div className="border-b border-slate-200 px-5 py-3.5">
+                <h2 className="text-base font-bold text-slate-900">
+                  My Salary Payment History
+                </h2>
+              </div>
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <tr>
+                    <th className="px-4 py-3">Date / Month</th>
+                    <th className="px-4 py-3">Method &amp; Ref</th>
+                    <th className="px-4 py-3">Amount</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3 text-right">Receipt</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {salaryPayments.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
+                        No salary payments recorded yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    salaryPayments.map((tx) => (
+                      <tr key={tx.id} className={tx.status === 'reversed' ? 'bg-rose-50/40' : ''}>
+                        <td className="px-4 py-3">
+                          <p className="font-medium text-slate-900">{fmtDate(tx.transactionDate)}</p>
+                          <p className="text-xs text-slate-500">Month: {tx.salaryMonth}</p>
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-700">
+                          <p className="font-medium">{tx.paymentMethod}</p>
+                          {tx.referenceNumber && (
+                            <p className="text-slate-500">Ref: {tx.referenceNumber}</p>
+                          )}
+                          {tx.status === 'reversed' && (
+                            <p className="text-rose-700">Reversed: {tx.reversalReason}</p>
+                          )}
+                        </td>
+                        <td
+                          className={`px-4 py-3 font-bold ${
+                            tx.status === 'reversed'
+                              ? 'text-slate-400 line-through'
+                              : 'text-emerald-700'
+                          }`}
+                        >
+                          {money(tx.amount)}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                              tx.status === 'reversed'
+                                ? 'bg-rose-100 text-rose-700'
+                                : 'bg-emerald-100 text-emerald-800'
+                            }`}
+                          >
+                            {tx.status === 'reversed' ? 'Reversed' : 'Paid'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => downloadPaymentReceiptPdf({ payment: tx, company })}
+                            className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-100"
+                          >
+                            <Receipt className="h-3.5 w-3.5" />
+                            Receipt PDF
                           </button>
                         </td>
                       </tr>

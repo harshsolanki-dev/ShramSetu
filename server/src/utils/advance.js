@@ -7,10 +7,41 @@ import {
   roundMoney,
 } from './payroll.js';
 
+export function getNextMonthString(monthStr) {
+  const [y, m] = String(monthStr).split('-').map(Number);
+  const nextY = m === 12 ? y + 1 : y;
+  const nextM = m === 12 ? 1 : m + 1;
+  return `${nextY}-${String(nextM).padStart(2, '0')}`;
+}
+
+/**
+ * Finds the next YYYY-MM strictly after `startAfterMonth` that does not yet have
+ * an APPROVED payroll for this worker.
+ */
+export async function findNextUnapprovedMonth({
+  companyId,
+  workerId,
+  startAfterMonth,
+}) {
+  let candidate = getNextMonthString(startAfterMonth);
+  for (let i = 0; i < 24; i += 1) {
+    const approved = await Payroll.findOne({
+      companyId,
+      workerId,
+      month: candidate,
+      status: 'approved',
+    }).select('_id');
+    if (!approved) return candidate;
+    candidate = getNextMonthString(candidate);
+  }
+  return candidate;
+}
+
 /**
  * Reuses the existing payroll calculation engine to compute a worker's
  * current earned salary and available advance balance for a given salary month.
- * Never duplicates wage calculation logic.
+ * Both PENDING and APPROVED-unpaid advances reduce availableBalance so total
+ * requests can never exceed earned salary.
  */
 export async function getWorkerAdvanceBalance({
   companyId,
@@ -40,7 +71,6 @@ export async function getWorkerAdvanceBalance({
     }),
   ]);
 
-  // If payroll is already approved/locked, use its frozen grossPay; otherwise reuse calculator.
   let earnedSalary = 0;
   let existingBonus = 0;
   let existingOtherDeductions = 0;
@@ -85,15 +115,19 @@ export async function getWorkerAdvanceBalance({
   totalApprovedReserved = roundMoney(totalApprovedReserved);
   totalPaid = roundMoney(totalPaid);
 
-  // Available Balance = Earned Salary - Paid Advances - Existing Other Deductions - Approved (unpaid) Reserved Advances
+  // Pending AND approved-unpaid advances BOTH reduce available balance to request.
   const availableBalance = roundMoney(
     Math.max(
       0,
-      earnedSalary - totalPaid - existingOtherDeductions - totalApprovedReserved
+      earnedSalary -
+        totalPaid -
+        existingOtherDeductions -
+        totalApprovedReserved -
+        totalPending
     )
   );
   const rawRemainingSalary = roundMoney(
-    earnedSalary + existingBonus - existingOtherDeductions - totalPaid
+    Math.max(0, earnedSalary + existingBonus - existingOtherDeductions - totalPaid)
   );
 
   return {
@@ -138,7 +172,6 @@ export async function getEligiblePaidAdvancesForPayroll({
     createdAt: 1,
   });
 
-  // Deduplicate by _id defensively
   const uniqueMap = new Map();
   for (const adv of paidAdvances) {
     uniqueMap.set(String(adv._id), adv);
@@ -155,6 +188,7 @@ export async function getEligiblePaidAdvancesForPayroll({
     paymentDate: a.paymentDate,
     paymentMethod: a.paymentMethod || '',
     transactionReference: a.transactionReference || '',
+    carriedForwardFromMonth: a.carriedForwardFromMonth || null,
   }));
 
   const totalAdvancePaid = roundMoney(
