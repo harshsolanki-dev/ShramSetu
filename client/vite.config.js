@@ -15,6 +15,7 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    allowedHosts: true, // Temporary for HTTPS phone testing via tunnel
     proxy: {
       '/api': {
         target: 'http://localhost:5000',

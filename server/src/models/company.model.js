@@ -49,7 +49,13 @@ const companySchema = new mongoose.Schema(
     },
     settings: {
       defaultShiftHours: { type: Number, default: 8, min: 1, max: 24 },
-      defaultGeofenceMeters: { type: Number, default: 150, min: 10, max: 5000 },
+      shiftStartTime: { type: String, default: '09:00', trim: true },
+      lateGraceMinutes: { type: Number, default: 15, min: 0, max: 180 },
+      halfDayHours: { type: Number, default: 4, min: 0.5, max: 12 },
+      defaultGeofenceMeters: { type: Number, default: 100, min: 10, max: 5000 },
+      weeklyOffDays: { type: [Number], default: [0] }, // 0=Sun ... 6=Sat
+      holidays: { type: [String], default: [] }, // ['YYYY-MM-DD']
+      paidLeaveDays: { type: Number, default: 0, min: 0, max: 31 },
       currency: { type: String, default: 'INR', uppercase: true, trim: true },
       timezone: { type: String, default: 'Asia/Kolkata', trim: true },
     },

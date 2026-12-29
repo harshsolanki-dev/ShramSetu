@@ -8,10 +8,21 @@ import RegisterPage from '@/pages/RegisterPage';
 import AdminDashboard from '@/pages/AdminDashboard';
 import AdminProjectsPage from '@/pages/AdminProjectsPage';
 import AdminProjectDetailPage from '@/pages/AdminProjectDetailPage';
+import AdminWorkersPage from '@/pages/AdminWorkersPage';
+import AdminWorkerDetailPage from '@/pages/AdminWorkerDetailPage';
 import AdminUsersPage from '@/pages/AdminUsersPage';
+import AttendanceManagePage from '@/pages/AttendanceManagePage';
+import AdminPayrollPage from '@/pages/AdminPayrollPage';
+import AdminPayrollDetailPage from '@/pages/AdminPayrollDetailPage';
+import AdminAdvancesPage from '@/pages/AdminAdvancesPage';
 import SiteManagerDashboard from '@/pages/SiteManagerDashboard';
 import ManagerSitesPage from '@/pages/ManagerSitesPage';
+import ManagerWorkersPage from '@/pages/ManagerWorkersPage';
 import WorkerDashboard from '@/pages/WorkerDashboard';
+import WorkerProfilePage from '@/pages/WorkerProfilePage';
+import WorkerAttendancePage from '@/pages/WorkerAttendancePage';
+import WorkerPaySlipsPage from '@/pages/WorkerPaySlipsPage';
+import WorkerAdvancesPage from '@/pages/WorkerAdvancesPage';
 import NotFoundPage from '@/pages/NotFoundPage';
 
 function HomeRedirect() {
@@ -66,6 +77,54 @@ export default function App() {
             }
           />
           <Route
+            path="/admin/workers"
+            element={
+              <ProtectedRoute allowedRoles={['company_admin']}>
+                <AdminWorkersPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/workers/:id"
+            element={
+              <ProtectedRoute allowedRoles={['company_admin']}>
+                <AdminWorkerDetailPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/attendance"
+            element={
+              <ProtectedRoute allowedRoles={['company_admin']}>
+                <AttendanceManagePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/payroll"
+            element={
+              <ProtectedRoute allowedRoles={['company_admin']}>
+                <AdminPayrollPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/payroll/advances"
+            element={
+              <ProtectedRoute allowedRoles={['company_admin']}>
+                <AdminAdvancesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/payroll/:id"
+            element={
+              <ProtectedRoute allowedRoles={['company_admin']}>
+                <AdminPayrollDetailPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/admin/users"
             element={
               <ProtectedRoute allowedRoles={['company_admin']}>
@@ -90,10 +149,58 @@ export default function App() {
             }
           />
           <Route
+            path="/manager/workers"
+            element={
+              <ProtectedRoute allowedRoles={['site_manager']}>
+                <ManagerWorkersPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/manager/attendance"
+            element={
+              <ProtectedRoute allowedRoles={['site_manager']}>
+                <AttendanceManagePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/worker"
             element={
               <ProtectedRoute allowedRoles={['worker']}>
                 <WorkerDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/worker/attendance"
+            element={
+              <ProtectedRoute allowedRoles={['worker']}>
+                <WorkerAttendancePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/worker/advances"
+            element={
+              <ProtectedRoute allowedRoles={['worker']}>
+                <WorkerAdvancesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/worker/slips"
+            element={
+              <ProtectedRoute allowedRoles={['worker']}>
+                <WorkerPaySlipsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/worker/profile"
+            element={
+              <ProtectedRoute allowedRoles={['worker']}>
+                <WorkerProfilePage />
               </ProtectedRoute>
             }
           />

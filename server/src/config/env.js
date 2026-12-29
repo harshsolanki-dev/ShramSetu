@@ -25,4 +25,14 @@ export const env = {
   loginRateLimitWindowMs:
     Number(process.env.LOGIN_RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
   loginRateLimitMax: Number(process.env.LOGIN_RATE_LIMIT_MAX) || 10,
+
+  // Attendance (Module 5)
+  qrSecret: process.env.QR_SECRET || '',
+  qrTtlSeconds: Number(process.env.QR_TTL_SECONDS) || 60,
+  attendanceTimezone: process.env.ATTENDANCE_TIMEZONE || 'Asia/Kolkata',
+  maxGpsAccuracyMeters: Number(process.env.MAX_GPS_ACCURACY_METERS) || 100,
+  shiftStartTime: process.env.SHIFT_START_TIME || '09:00',
+  lateGraceMinutes: Number(process.env.LATE_GRACE_MINUTES ?? 15),
+  halfDayHours: Number(process.env.HALF_DAY_HOURS) || 4,
+  fullDayHours: Number(process.env.FULL_DAY_HOURS) || 8,
 };

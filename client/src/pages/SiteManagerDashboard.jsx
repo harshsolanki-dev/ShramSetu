@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ClipboardList, HardHat, Shield, MapPin, ArrowRight } from 'lucide-react';
+import { ClipboardList, HardHat, Shield, MapPin, CalendarCheck2, ArrowRight } from 'lucide-react';
 import AppLayout from '@/components/layout/AppLayout';
 import { useAuth } from '@/context/AuthContext';
 
@@ -23,14 +23,30 @@ export default function SiteManagerDashboard() {
                 Signed in under <strong>{company?.name}</strong> ({user?.email}).
               </p>
             </div>
-            <Link
-              to="/manager/sites"
-              className="inline-flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-amber-700"
-            >
-              <MapPin className="h-4 w-4" />
-              My Sites
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                to="/manager/sites"
+                className="inline-flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-amber-700"
+              >
+                <MapPin className="h-4 w-4" />
+                My Sites
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                to="/manager/workers"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
+              >
+                <HardHat className="h-4 w-4" />
+                My Workers
+              </Link>
+              <Link
+                to="/manager/attendance"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
+              >
+                <CalendarCheck2 className="h-4 w-4" />
+                Attendance
+              </Link>
+            </div>
           </div>
         </div>
 

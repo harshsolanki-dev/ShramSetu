@@ -6,10 +6,14 @@ import morgan from 'morgan';
 import { env } from './config/env.js';
 import { requireDbConnected } from './config/db.js';
 import authRoutes from './routes/auth.routes.js';
+import advanceRoutes from './routes/advance.routes.js';
+import attendanceRoutes from './routes/attendance.routes.js';
 import healthRoutes from './routes/health.routes.js';
+import payrollRoutes from './routes/payroll.routes.js';
 import projectRoutes from './routes/project.routes.js';
 import siteRoutes from './routes/site.routes.js';
 import userRoutes from './routes/user.routes.js';
+import workerRoutes from './routes/worker.routes.js';
 
 const app = express();
 
@@ -40,6 +44,10 @@ app.use('/api/auth', requireDbConnected, authRoutes);
 app.use('/api/users', requireDbConnected, userRoutes);
 app.use('/api/projects', requireDbConnected, projectRoutes);
 app.use('/api/sites', requireDbConnected, siteRoutes);
+app.use('/api/workers', requireDbConnected, workerRoutes);
+app.use('/api/attendance', requireDbConnected, attendanceRoutes);
+app.use('/api/payrolls', requireDbConnected, payrollRoutes);
+app.use('/api/advances', requireDbConnected, advanceRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Building2, ShieldCheck, Users, FolderKanban, ArrowRight, Layers } from 'lucide-react';
+import { HardHat, ShieldCheck, Users, FolderKanban, CalendarCheck2, Banknote, ArrowRight, Layers } from 'lucide-react';
 import AppLayout from '@/components/layout/AppLayout';
 import { useAuth } from '@/context/AuthContext';
 
@@ -29,12 +29,33 @@ export default function AdminDashboard() {
             </div>
             <div className="flex flex-wrap gap-2">
               <Link
-                to="/admin/projects"
+                to="/admin/workers"
                 className="inline-flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-amber-700"
+              >
+                <HardHat className="h-4 w-4" />
+                Workers
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                to="/admin/projects"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
               >
                 <FolderKanban className="h-4 w-4" />
                 Projects &amp; Sites
-                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                to="/admin/attendance"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
+              >
+                <CalendarCheck2 className="h-4 w-4" />
+                Attendance
+              </Link>
+              <Link
+                to="/admin/payroll"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
+              >
+                <Banknote className="h-4 w-4" />
+                Payroll
               </Link>
               <Link
                 to="/admin/users"
@@ -47,7 +68,7 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
               <FolderKanban className="h-4 w-4 text-amber-600" />
@@ -82,11 +103,27 @@ export default function AdminDashboard() {
 
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <HardHat className="h-4 w-4 text-amber-600" />
+              Workers &amp; Wages
+            </div>
+            <p className="mt-2 text-sm text-slate-600">
+              Manage daily &amp; monthly workers, wage history, assigned sites, and optional login links.
+            </p>
+            <Link
+              to="/admin/workers"
+              className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-amber-700 hover:text-amber-800"
+            >
+              Open workers <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
               <Layers className="h-4 w-4 text-amber-600" />
               Upcoming Modules
             </div>
             <p className="mt-2 text-sm text-slate-600">
-              Workers, Tasks, QR+GPS Attendance, Payroll, Advances, Inventory, Milestones, Safety, AI &amp; Reports come next.
+              Tasks, QR+GPS Attendance, Payroll, Advances, Inventory, Milestones, Safety, AI &amp; Reports come next.
             </p>
             <p className="mt-3 text-xs text-slate-400">
               Workspace: {company?.settings?.currency || 'INR'} · {company?.settings?.timezone || 'Asia/Kolkata'}
