@@ -5,6 +5,7 @@ import AuditLog from '../models/auditLog.model.js';
 import Company from '../models/company.model.js';
 import Site from '../models/site.model.js';
 import Worker from '../models/worker.model.js';
+import { notifyWorkerAttendanceMarked } from '../services/notification.service.js';
 import { AppError } from '../utils/errors.js';
 import {
   buildKolkataDate,
@@ -827,6 +828,13 @@ export async function manualMarkAttendance(req, res) {
     { path: 'siteId', select: 'name code' },
     { path: 'workerId', select: 'name workerCode designation workerType' },
   ]);
+
+  await notifyWorkerAttendanceMarked({
+    companyId: req.companyId,
+    workerId: worker._id,
+    date,
+    status,
+  });
 
   return res.status(action === 'manual_mark' ? 201 : 200).json({
     message:

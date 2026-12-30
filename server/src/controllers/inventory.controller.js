@@ -7,6 +7,7 @@ import InventoryTransaction, {
 import Material from '../models/material.model.js';
 import Site from '../models/site.model.js';
 import SiteStock from '../models/siteStock.model.js';
+import { notifyLowStockAlert } from '../services/notification.service.js';
 import { AppError } from '../utils/errors.js';
 import { roundMoney } from '../utils/payroll.js';
 
@@ -527,6 +528,21 @@ export async function recordInventoryTransaction(req, res) {
   }
 
   await createdTx.populate(txPopulate);
+
+  // Low-stock alert (deduplicated per site+material+day, never breaks main action)
+  const finalSourceQty = roundQty(sourceStock?.quantity || 0);
+  if (finalSourceQty <= roundQty(material.minStockLevel || 0)) {
+    await notifyLowStockAlert({
+      companyId: req.companyId,
+      siteId: site._id,
+      siteName: site.name,
+      materialId: material._id,
+      materialName: material.name,
+      unit: material.unit,
+      quantity: finalSourceQty,
+      minStockLevel: roundQty(material.minStockLevel || 0),
+    });
+  }
 
   return res.status(201).json({
     message:

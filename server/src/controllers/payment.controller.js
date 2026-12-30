@@ -3,6 +3,7 @@ import AuditLog from '../models/auditLog.model.js';
 import Payroll from '../models/payroll.model.js';
 import Transaction from '../models/transaction.model.js';
 import Worker from '../models/worker.model.js';
+import { notifyWorkerPaymentRecorded } from '../services/notification.service.js';
 import { AppError } from '../utils/errors.js';
 import { roundMoney } from '../utils/payroll.js';
 
@@ -262,6 +263,14 @@ export async function recordSalaryPayment(req, res) {
   });
 
   await tx.populate(txPopulate);
+
+  await notifyWorkerPaymentRecorded({
+    companyId: req.companyId,
+    workerId: payroll.workerId,
+    amount: roundedAmount,
+    salaryMonth: payroll.month,
+    paymentMethod,
+  });
 
   return res.status(201).json({
     message:

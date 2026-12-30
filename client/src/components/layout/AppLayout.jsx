@@ -12,6 +12,7 @@ import {
   TrendingUp,
   ShieldCheck,
   FileBarChart2,
+  Sparkles,
   Banknote,
   Wallet,
   UserCircle2,
@@ -22,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { getDashboardPath, ROLE_LABELS, useAuth } from '@/context/AuthContext';
+import NotificationBell from '@/components/layout/NotificationBell';
 
 export default function AppLayout({ children }) {
   const { user, company, logout } = useAuth();
@@ -48,6 +50,7 @@ export default function AppLayout({ children }) {
         { to: '/admin/progress', label: 'Progress', icon: TrendingUp },
         { to: '/admin/safety', label: 'Safety', icon: ShieldCheck },
         { to: '/admin/reports', label: 'Reports', icon: FileBarChart2 },
+        { to: '/admin/ai', label: 'AI Assistant', icon: Sparkles },
         { to: '/admin/payroll', label: 'Payroll', icon: Banknote, end: true },
         { to: '/admin/payroll/advances', label: 'Advance Mgmt', icon: Wallet },
         { to: '/admin/users', label: 'Users', icon: Users }
@@ -208,6 +211,12 @@ export default function AppLayout({ children }) {
 
       {/* Main content */}
       <div className="lg:pl-64">
+        <div className="sticky top-0 z-20 flex items-center justify-end gap-3 border-b border-slate-200/80 bg-white/90 px-4 py-2.5 backdrop-blur sm:px-6 lg:px-8">
+          <span className="hidden text-xs text-slate-500 sm:inline">
+            {company?.name} · <strong>{user?.name}</strong>
+          </span>
+          <NotificationBell align="right" />
+        </div>
         <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:py-8">
           {children}
         </main>

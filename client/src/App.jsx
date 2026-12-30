@@ -17,6 +17,7 @@ import InventoryPage from '@/pages/InventoryPage';
 import ProgressPage from '@/pages/ProgressPage';
 import SafetyPage from '@/pages/SafetyPage';
 import ReportsPage from '@/pages/ReportsPage';
+import AdminAiAssistantPage from '@/pages/AdminAiAssistantPage';
 import AdminPayrollPage from '@/pages/AdminPayrollPage';
 import AdminPayrollDetailPage from '@/pages/AdminPayrollDetailPage';
 import AdminAdvancesPage from '@/pages/AdminAdvancesPage';
@@ -143,6 +144,14 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['company_admin']}>
                 <ReportsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/ai"
+            element={
+              <ProtectedRoute allowedRoles={['company_admin']}>
+                <AdminAiAssistantPage />
               </ProtectedRoute>
             }
           />

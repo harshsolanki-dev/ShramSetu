@@ -5,6 +5,7 @@ import SafetyIncident, {
   INCIDENT_STATUSES,
 } from '../models/safetyIncident.model.js';
 import Site from '../models/site.model.js';
+import { notifySafetyIncidentCreated } from '../services/notification.service.js';
 import { AppError } from '../utils/errors.js';
 
 function assertValidObjectId(id, label = 'ID') {
@@ -288,6 +289,14 @@ export async function createIncident(req, res) {
     { path: 'reportedBy', select: 'name role' },
     { path: 'closedBy', select: 'name' },
   ]);
+
+  await notifySafetyIncidentCreated({
+    companyId: req.companyId,
+    siteId: site._id,
+    siteName: site.name,
+    severity: incident.severity,
+    description: incident.description,
+  });
 
   return res.status(201).json({
     message: 'Safety incident recorded.',

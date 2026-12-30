@@ -35,4 +35,10 @@ export const env = {
   lateGraceMinutes: Number(process.env.LATE_GRACE_MINUTES ?? 15),
   halfDayHours: Number(process.env.HALF_DAY_HOURS) || 4,
   fullDayHours: Number(process.env.FULL_DAY_HOURS) || 8,
+
+  // AI Assistant - Gemini API (Module 11, server-side only)
+  geminiApiKey: (process.env.GEMINI_API_KEY || '').trim(),
+  geminiModel: (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim(),
+  aiRateLimitWindowMs: Number(process.env.AI_RATE_LIMIT_WINDOW_MS) || 60 * 1000,
+  aiRateLimitMax: Number(process.env.AI_RATE_LIMIT_MAX) || 15,
 };

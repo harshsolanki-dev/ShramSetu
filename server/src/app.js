@@ -7,10 +7,12 @@ import { env } from './config/env.js';
 import { requireDbConnected } from './config/db.js';
 import authRoutes from './routes/auth.routes.js';
 import advanceRoutes from './routes/advance.routes.js';
+import aiRoutes from './routes/ai.routes.js';
 import attendanceRoutes from './routes/attendance.routes.js';
 import healthRoutes from './routes/health.routes.js';
 import inventoryRoutes from './routes/inventory.routes.js';
 import milestoneRoutes from './routes/milestone.routes.js';
+import notificationRoutes from './routes/notification.routes.js';
 import paymentRoutes from './routes/payment.routes.js';
 import payrollRoutes from './routes/payroll.routes.js';
 import projectRoutes from './routes/project.routes.js';
@@ -60,6 +62,8 @@ app.use('/api/inventory', requireDbConnected, inventoryRoutes);
 app.use('/api/milestones', requireDbConnected, milestoneRoutes);
 app.use('/api/safety', requireDbConnected, safetyRoutes);
 app.use('/api/reports', requireDbConnected, reportRoutes);
+app.use('/api/ai', requireDbConnected, aiRoutes);
+app.use('/api/notifications', requireDbConnected, notificationRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

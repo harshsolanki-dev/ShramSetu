@@ -4,6 +4,10 @@ import AuditLog from '../models/auditLog.model.js';
 import Site from '../models/site.model.js';
 import Task, { TASK_PRIORITIES, TASK_STATUSES } from '../models/task.model.js';
 import Worker from '../models/worker.model.js';
+import {
+  notifyOverdueTaskAlert,
+  notifyWorkersForTask,
+} from '../services/notification.service.js';
 import { AppError } from '../utils/errors.js';
 
 function assertValidObjectId(id, label = 'ID') {
@@ -490,6 +494,15 @@ export async function createTask(req, res) {
 
   await task.populate(taskPopulate);
 
+  await notifyWorkersForTask({
+    companyId: req.companyId,
+    workerIds: task.assignedWorkerIds,
+    type: 'task_assigned',
+    taskTitle: task.title,
+    status: task.status,
+  });
+  await notifyOverdueTaskAlert({ companyId: req.companyId, task });
+
   return res.status(201).json({
     message: 'Task created successfully.',
     task: serializeTask(task),
@@ -584,6 +597,15 @@ export async function updateTask(req, res) {
 
   await task.save();
   await task.populate(taskPopulate);
+
+  await notifyWorkersForTask({
+    companyId: req.companyId,
+    workerIds: task.assignedWorkerIds,
+    type: 'task_updated',
+    taskTitle: task.title,
+    status: task.status,
+  });
+  await notifyOverdueTaskAlert({ companyId: req.companyId, task });
 
   return res.json({
     message: 'Task updated successfully.',
@@ -685,6 +707,16 @@ export async function updateTaskStatus(req, res) {
 
   await task.populate(taskPopulate);
 
+  if (req.user.role !== 'worker') {
+    await notifyWorkersForTask({
+      companyId: req.companyId,
+      workerIds: task.assignedWorkerIds,
+      type: 'task_updated',
+      taskTitle: task.title,
+      status: task.status,
+    });
+  }
+
   return res.json({
     message: `Task moved to ${nextStatus}.`,
     task: serializeTask(task),
@@ -744,6 +776,14 @@ export async function reopenTask(req, res) {
   });
 
   await task.populate(taskPopulate);
+
+  await notifyWorkersForTask({
+    companyId: req.companyId,
+    workerIds: task.assignedWorkerIds,
+    type: 'task_updated',
+    taskTitle: task.title,
+    status: `${nextStatus} (Reopened)`,
+  });
 
   return res.json({
     message: `Task reopened to ${nextStatus}.`,

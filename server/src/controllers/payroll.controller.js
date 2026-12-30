@@ -6,6 +6,7 @@ import Company from '../models/company.model.js';
 import Payroll from '../models/payroll.model.js';
 import Transaction from '../models/transaction.model.js';
 import Worker from '../models/worker.model.js';
+import { notifyWorkerPayrollApproved } from '../services/notification.service.js';
 import {
   findNextUnapprovedMonth,
   getEligiblePaidAdvancesForPayroll,
@@ -990,6 +991,13 @@ export async function approvePayroll(req, res) {
 
   await payroll.populate('approvedBy', 'name');
   await payroll.populate('adjustments.addedBy', 'name');
+
+  await notifyWorkerPayrollApproved({
+    companyId: req.companyId,
+    workerId: payroll.workerId,
+    month: payroll.month,
+  });
+
   return res.json({
     message: carriedForwardAdvance
       ? `Payroll approved and locked. Excess advance of ₹${carriedForwardAdvance.amountPaid.toFixed(2)} was carried forward to ${carriedForwardAdvance.salaryMonth}.`

@@ -5,6 +5,10 @@ import AdvancePayment, {
 import AuditLog from '../models/auditLog.model.js';
 import Payroll from '../models/payroll.model.js';
 import Worker from '../models/worker.model.js';
+import {
+  notifyAdminsAdvanceRequested,
+  notifyWorkerAdvanceDecision,
+} from '../services/notification.service.js';
 import { AppError } from '../utils/errors.js';
 import {
   findNextUnapprovedMonth,
@@ -290,6 +294,14 @@ export async function requestAdvance(req, res) {
   });
 
   await advance.populate(advancePopulate);
+
+  await notifyAdminsAdvanceRequested({
+    companyId: req.companyId,
+    workerName: worker.name,
+    amountRequested: roundedAmount,
+    salaryMonth,
+  });
+
   return res.status(201).json({
     message: `Advance request for ₹${roundedAmount.toLocaleString('en-IN')} submitted for approval.`,
     advance: serializeAdvance(advance, balance),
@@ -510,6 +522,13 @@ export async function approveAdvance(req, res) {
     },
   });
 
+  await notifyWorkerAdvanceDecision({
+    companyId: req.companyId,
+    workerId: updated.workerId?._id || updated.workerId,
+    approved: true,
+    amount: approvedAmt,
+  });
+
   return res.json({
     message: overrideUsed
       ? `Advance approved with override (₹${approvedAmt.toLocaleString('en-IN')}). Remember to record payment when disbursed.`
@@ -554,6 +573,13 @@ export async function rejectAdvance(req, res) {
     reason: rejectionReason,
     oldValue: { status: 'PENDING', amountRequested: updated.amountRequested },
     newValue: { status: 'REJECTED', rejectionReason },
+  });
+
+  await notifyWorkerAdvanceDecision({
+    companyId: req.companyId,
+    workerId: updated.workerId?._id || updated.workerId,
+    approved: false,
+    reason: rejectionReason,
   });
 
   return res.json({

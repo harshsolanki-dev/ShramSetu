@@ -1,6 +1,7 @@
 import app from './app.js';
 import { connectDatabase, disconnectDatabase } from './config/db.js';
 import { env } from './config/env.js';
+import { initSocketServer } from './config/socket.js';
 
 const start = async () => {
   await connectDatabase(env.mongoUri);
@@ -11,6 +12,8 @@ const start = async () => {
     );
     console.log(`[API] Health check: http://localhost:${env.port}/api/health`);
   });
+
+  initSocketServer(server);
 
   const shutdown = async (signal) => {
     console.log(`\n[API] Received ${signal}. Closing server...`);

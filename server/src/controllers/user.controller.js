@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
+import { disconnectUserSockets } from '../config/socket.js';
 import User, { USER_ROLES } from '../models/user.model.js';
 import { AppError } from '../utils/errors.js';
 
@@ -165,6 +166,10 @@ export async function updateUserStatus(req, res) {
 
   user.isActive = isActive;
   await user.save();
+
+  if (!isActive) {
+    disconnectUserSockets(user._id);
+  }
 
   return res.json({
     message: isActive
