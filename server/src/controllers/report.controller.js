@@ -4,6 +4,7 @@ import Attendance from '../models/attendance.model.js';
 import InventoryTransaction from '../models/inventoryTransaction.model.js';
 import Milestone from '../models/milestone.model.js';
 import Payroll from '../models/payroll.model.js';
+import ProblemReport from '../models/problemReport.model.js';
 import Project from '../models/project.model.js';
 import SafetyIncident from '../models/safetyIncident.model.js';
 import Site from '../models/site.model.js';
@@ -146,6 +147,7 @@ export async function getDashboard(req, res) {
     milestones,
     openTasks,
     openIncidentsCount,
+    openProblemsCount,
   ] = await Promise.all([
     Project.countDocuments({
       companyId: req.companyId,
@@ -179,6 +181,11 @@ export async function getDashboard(req, res) {
     SafetyIncident.countDocuments({
       companyId: req.companyId,
       status: 'Open',
+      ...(isManager ? { siteId: { $in: siteIds } } : {}),
+    }),
+    ProblemReport.countDocuments({
+      companyId: req.companyId,
+      status: { $nin: ['closed', 'rejected'] },
       ...(isManager ? { siteId: { $in: siteIds } } : {}),
     }),
   ]);
@@ -286,6 +293,7 @@ export async function getDashboard(req, res) {
       delayedMilestones,
       overdueTasks,
       openIncidents: openIncidentsCount,
+      openProblems: openProblemsCount,
     },
     charts: {
       attendanceTrend: [...trendMap.values()],

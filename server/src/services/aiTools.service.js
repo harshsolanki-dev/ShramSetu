@@ -2,6 +2,7 @@ import AdvancePayment from '../models/advancePayment.model.js';
 import Attendance from '../models/attendance.model.js';
 import Milestone from '../models/milestone.model.js';
 import Payroll from '../models/payroll.model.js';
+import ProblemReport from '../models/problemReport.model.js';
 import SafetyIncident from '../models/safetyIncident.model.js';
 import Site from '../models/site.model.js';
 import SiteStock from '../models/siteStock.model.js';
@@ -133,6 +134,15 @@ export const AI_TOOL_DECLARATIONS = [
     name: 'get_open_incidents',
     description:
       'Read-only: Get all open safety incidents across company sites with severity, date, site, and corrective action.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {},
+    },
+  },
+  {
+    name: 'get_problem_reports_summary',
+    description:
+      'Read-only: Get a summary of site problem reports (open, AI-failed, resolved awaiting admin verification, closed, rejected) with category, effective severity, and dangerous flags.',
     parameters: {
       type: 'OBJECT',
       properties: {},
@@ -568,6 +578,65 @@ const HANDLERS = {
         correctiveAction: safeText(i.correctiveAction, 140),
         assignedPerson: safeText(i.assignedPerson, 60),
       })),
+    };
+  },
+
+  async get_problem_reports_summary(companyId) {
+    const reports = await ProblemReport.find({ companyId })
+      .populate('siteId', 'name')
+      .select(
+        'title siteId category status aiAnalysis.category aiAnalysis.severity aiAnalysis.isDangerous adminReview.correctedCategory adminReview.correctedSeverity createdAt'
+      )
+      .sort({ createdAt: -1 })
+      .limit(100);
+
+    let openCount = 0;
+    let resolvedAwaitingVerification = 0;
+    let aiFailedCount = 0;
+    let closedCount = 0;
+    let rejectedCount = 0;
+    let dangerousOpenCount = 0;
+    const byCategory = {};
+    const openItems = [];
+
+    for (const r of reports) {
+      const cat =
+        r.adminReview?.correctedCategory || r.aiAnalysis?.category || r.category || 'other_unidentified';
+      const sev =
+        r.adminReview?.correctedSeverity || r.aiAnalysis?.severity || 'Unrated';
+      byCategory[cat] = (byCategory[cat] || 0) + 1;
+
+      if (r.status === 'closed') closedCount += 1;
+      else if (r.status === 'rejected') rejectedCount += 1;
+      else {
+        openCount += 1;
+        if (r.status === 'resolved') resolvedAwaitingVerification += 1;
+        if (r.status === 'ai_failed') aiFailedCount += 1;
+        if (r.aiAnalysis?.isDangerous) dangerousOpenCount += 1;
+        if (openItems.length < 20) {
+          openItems.push({
+            title: safeText(r.title, 100),
+            siteName: safeText(r.siteId?.name, 80),
+            category: cat,
+            effectiveSeverity: sev,
+            status: r.status,
+            isDangerous: Boolean(r.aiAnalysis?.isDangerous),
+            reportedDate: getISTDateString(new Date(r.createdAt)),
+          });
+        }
+      }
+    }
+
+    return {
+      totalReports: reports.length,
+      openCount,
+      resolvedAwaitingVerification,
+      aiFailedCount,
+      dangerousOpenCount,
+      closedCount,
+      rejectedCount,
+      byCategory,
+      openReports: openItems,
     };
   },
 };

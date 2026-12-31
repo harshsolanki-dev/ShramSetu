@@ -400,3 +400,91 @@ export async function notifySafetyIncidentCreated({
     console.error('[NOTIFICATION ERROR]', err.message);
   }
 }
+
+// --- SITE PROBLEM REPORTING NOTIFICATIONS (Module: Problem Reports) ---
+
+export async function getProblemParticipantUserIds({ companyId, report }) {
+  const siteId = report.siteId?._id || report.siteId;
+  const [adminIds, managerId] = await Promise.all([
+    getActiveAdminIds(companyId),
+    getAssignedManagerIdForSite(companyId, siteId),
+  ]);
+
+  const ids = new Set(adminIds);
+  if (managerId) ids.add(managerId);
+  const reporterId = report.reportedByUserId?._id || report.reportedByUserId;
+  if (reporterId) ids.add(String(reporterId));
+  const assigneeUid = report.currentAssigneeUserId?._id || report.currentAssigneeUserId;
+  if (assigneeUid) ids.add(String(assigneeUid));
+
+  return {
+    allIds: [...ids],
+    adminIds,
+    managerId,
+    reporterId: reporterId ? String(reporterId) : null,
+    assigneeUid: assigneeUid ? String(assigneeUid) : null,
+  };
+}
+
+export async function notifyProblemEvent({
+  companyId,
+  report,
+  type,
+  title,
+  message,
+  excludeUserId = null,
+}) {
+  try {
+    const { adminIds, managerId, reporterId, assigneeUid } =
+      await getProblemParticipantUserIds({ companyId, report });
+    const exclude = excludeUserId ? String(excludeUserId) : null;
+
+    const adminTargets = adminIds.filter((id) => id !== exclude);
+    const workerTargets = [reporterId, assigneeUid].filter(
+      (id) =>
+        id &&
+        id !== exclude &&
+        id !== managerId &&
+        !adminIds.includes(id)
+    );
+    const managerTarget =
+      managerId && managerId !== exclude && !adminIds.includes(managerId)
+        ? [managerId]
+        : [];
+
+    await Promise.all([
+      adminTargets.length > 0
+        ? createAndEmitNotifications({
+            companyId,
+            recipientIds: adminTargets,
+            type,
+            title,
+            message,
+            link: '/admin/problems',
+          })
+        : null,
+      managerTarget.length > 0
+        ? createAndEmitNotifications({
+            companyId,
+            recipientIds: managerTarget,
+            type,
+            title,
+            message,
+            link: '/manager/problems',
+          })
+        : null,
+      workerTargets.length > 0
+        ? createAndEmitNotifications({
+            companyId,
+            recipientIds: workerTargets,
+            type,
+            title,
+            message,
+            link: '/worker/problems',
+          })
+        : null,
+    ]);
+  } catch (err) {
+    console.error('[NOTIFICATION ERROR]', err.message);
+  }
+}

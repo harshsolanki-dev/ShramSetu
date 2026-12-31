@@ -9,6 +9,7 @@ export const EXAMPLE_QUESTIONS = [
   'Which materials are low in stock right now?',
   'Show delayed milestones and site progress percentages.',
   'List overdue tasks and open safety incidents.',
+  'Summarize open site problem reports and high-severity issues.',
 ];
 
 // GET /api/ai/status (Company Admin only)

@@ -19,6 +19,7 @@ import {
   TrendingUp,
   ClipboardList,
   ShieldAlert,
+  AlertOctagon,
   RefreshCw,
   Loader2,
   FileBarChart2,
@@ -157,7 +158,7 @@ export default function SiteManagerDashboard() {
               </Link>
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Link to="/manager/progress" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <p className="flex items-center gap-1 text-xs text-slate-500">
                   <TrendingUp className="h-3.5 w-3.5 text-orange-600" />
@@ -178,6 +179,20 @@ export default function SiteManagerDashboard() {
                   Open Incidents
                 </p>
                 <p className="mt-1 text-2xl font-bold text-amber-800">{kpis.openIncidents}</p>
+              </Link>
+              <Link
+                to="/manager/problems"
+                className={`rounded-xl border p-4 shadow-sm ${
+                  (kpis.openProblems || 0) > 0
+                    ? 'border-rose-200 bg-rose-50/50'
+                    : 'border-slate-200 bg-white'
+                }`}
+              >
+                <p className="flex items-center gap-1 text-xs text-slate-500">
+                  <AlertOctagon className="h-3.5 w-3.5 text-rose-600" />
+                  Open Site Problems
+                </p>
+                <p className="mt-1 text-2xl font-bold text-rose-700">{kpis.openProblems ?? 0}</p>
               </Link>
             </div>
 

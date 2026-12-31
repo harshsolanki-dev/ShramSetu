@@ -21,6 +21,7 @@ import {
   TrendingUp,
   ClipboardList,
   ShieldAlert,
+  AlertOctagon,
   RefreshCw,
   Loader2,
   FileBarChart2,
@@ -193,7 +194,7 @@ export default function AdminDashboard() {
             </div>
 
             {/* Row 2: Alert KPIs */}
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
               <Link
                 to="/admin/inventory"
                 className={`rounded-xl border p-4 shadow-sm ${
@@ -244,6 +245,21 @@ export default function AdminDashboard() {
                   Open Safety Incidents
                 </p>
                 <p className="mt-1 text-2xl font-bold text-amber-800">{kpis.openIncidents}</p>
+              </Link>
+
+              <Link
+                to="/admin/problems"
+                className={`col-span-2 rounded-xl border p-4 shadow-sm lg:col-span-1 ${
+                  (kpis.openProblems || 0) > 0
+                    ? 'border-rose-200 bg-rose-50/50'
+                    : 'border-slate-200 bg-white'
+                }`}
+              >
+                <p className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
+                  <AlertOctagon className="h-3.5 w-3.5 text-rose-600" />
+                  Open Site Problems
+                </p>
+                <p className="mt-1 text-2xl font-bold text-rose-700">{kpis.openProblems ?? 0}</p>
               </Link>
             </div>
 

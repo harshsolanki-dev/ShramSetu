@@ -39,6 +39,17 @@ export const env = {
   // AI Assistant - Gemini API (Module 11, server-side only)
   geminiApiKey: (process.env.GEMINI_API_KEY || '').trim(),
   geminiModel: (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim(),
+  geminiVisionModel: (
+    process.env.GEMINI_VISION_MODEL ||
+    process.env.GEMINI_MODEL ||
+    'gemini-3.5-flash-lite'
+  ).trim(),
   aiRateLimitWindowMs: Number(process.env.AI_RATE_LIMIT_WINDOW_MS) || 60 * 1000,
   aiRateLimitMax: Number(process.env.AI_RATE_LIMIT_MAX) || 15,
+
+  // Cloudinary Private Image Storage (Problem Reporting)
+  cloudinaryCloudName: (process.env.CLOUDINARY_CLOUD_NAME || '').trim(),
+  cloudinaryApiKey: (process.env.CLOUDINARY_API_KEY || '').trim(),
+  cloudinaryApiSecret: (process.env.CLOUDINARY_API_SECRET || '').trim(),
+  cloudinaryUrlTtlSeconds: Number(process.env.CLOUDINARY_URL_TTL_SECONDS) || 900,
 };

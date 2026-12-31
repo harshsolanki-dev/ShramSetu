@@ -95,6 +95,12 @@ const taskSchema = new mongoose.Schema(
       ref: 'User',
       required: true,
     },
+    problemReportId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'ProblemReport',
+      default: null,
+      index: true,
+    },
   },
   {
     timestamps: true,

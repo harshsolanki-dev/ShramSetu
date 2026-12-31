@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   HardHat,
@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   FileBarChart2,
   Sparkles,
+  AlertOctagon,
   Banknote,
   Wallet,
   UserCircle2,
@@ -21,6 +22,7 @@ import {
   Building2,
   Menu,
   X,
+  Download,
 } from 'lucide-react';
 import { getDashboardPath, ROLE_LABELS, useAuth } from '@/context/AuthContext';
 import NotificationBell from '@/components/layout/NotificationBell';
@@ -29,6 +31,32 @@ export default function AppLayout({ children }) {
   const { user, company, logout } = useAuth();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState(null);
+
+  useEffect(() => {
+    const onBeforeInstall = (e) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    const onInstalled = () => setInstallPrompt(null);
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  const handleInstallApp = async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    try {
+      const choice = await installPrompt.userChoice;
+      if (choice?.outcome === 'accepted') setInstallPrompt(null);
+    } catch {
+      setInstallPrompt(null);
+    }
+  };
 
   const handleLogout = async () => {
     setSidebarOpen(false);
@@ -49,6 +77,7 @@ export default function AppLayout({ children }) {
         { to: '/admin/inventory', label: 'Inventory', icon: Boxes },
         { to: '/admin/progress', label: 'Progress', icon: TrendingUp },
         { to: '/admin/safety', label: 'Safety', icon: ShieldCheck },
+        { to: '/admin/problems', label: 'Problems', icon: AlertOctagon },
         { to: '/admin/reports', label: 'Reports', icon: FileBarChart2 },
         { to: '/admin/ai', label: 'AI Assistant', icon: Sparkles },
         { to: '/admin/payroll', label: 'Payroll', icon: Banknote, end: true },
@@ -64,12 +93,14 @@ export default function AppLayout({ children }) {
         { to: '/manager/inventory', label: 'Inventory', icon: Boxes },
         { to: '/manager/progress', label: 'Progress', icon: TrendingUp },
         { to: '/manager/safety', label: 'Safety', icon: ShieldCheck },
+        { to: '/manager/problems', label: 'Problems', icon: AlertOctagon },
         { to: '/manager/reports', label: 'Reports', icon: FileBarChart2 }
       );
     } else if (user?.role === 'worker') {
       items.push(
         { to: '/worker/attendance', label: 'Attendance', icon: CalendarCheck2 },
         { to: '/worker/tasks', label: 'My Tasks', icon: ClipboardList },
+        { to: '/worker/problems', label: 'Report Problem', icon: AlertOctagon },
         { to: '/worker/advances', label: 'Salary & Advance', icon: Wallet },
         { to: '/worker/slips', label: 'Salary Slips', icon: Banknote },
         { to: '/worker/profile', label: 'My Profile', icon: UserCircle2 }
@@ -151,6 +182,16 @@ export default function AppLayout({ children }) {
             </p>
           )}
         </div>
+        {installPrompt && (
+          <button
+            type="button"
+            onClick={handleInstallApp}
+            className="mb-2 flex w-full items-center justify-center gap-2 rounded-lg bg-amber-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-amber-700"
+          >
+            <Download className="h-4 w-4" />
+            Install App
+          </button>
+        )}
         <button
           type="button"
           onClick={handleLogout}

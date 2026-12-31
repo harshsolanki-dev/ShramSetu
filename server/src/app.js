@@ -15,6 +15,7 @@ import milestoneRoutes from './routes/milestone.routes.js';
 import notificationRoutes from './routes/notification.routes.js';
 import paymentRoutes from './routes/payment.routes.js';
 import payrollRoutes from './routes/payroll.routes.js';
+import problemRoutes from './routes/problem.routes.js';
 import projectRoutes from './routes/project.routes.js';
 import reportRoutes from './routes/report.routes.js';
 import safetyRoutes from './routes/safety.routes.js';
@@ -64,6 +65,7 @@ app.use('/api/safety', requireDbConnected, safetyRoutes);
 app.use('/api/reports', requireDbConnected, reportRoutes);
 app.use('/api/ai', requireDbConnected, aiRoutes);
 app.use('/api/notifications', requireDbConnected, notificationRoutes);
+app.use('/api/problems', requireDbConnected, problemRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

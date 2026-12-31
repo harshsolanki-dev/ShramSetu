@@ -16,6 +16,7 @@ import TasksManagePage from '@/pages/TasksManagePage';
 import InventoryPage from '@/pages/InventoryPage';
 import ProgressPage from '@/pages/ProgressPage';
 import SafetyPage from '@/pages/SafetyPage';
+import ProblemsManagePage from '@/pages/ProblemsManagePage';
 import ReportsPage from '@/pages/ReportsPage';
 import AdminAiAssistantPage from '@/pages/AdminAiAssistantPage';
 import AdminPayrollPage from '@/pages/AdminPayrollPage';
@@ -28,6 +29,7 @@ import WorkerDashboard from '@/pages/WorkerDashboard';
 import WorkerProfilePage from '@/pages/WorkerProfilePage';
 import WorkerAttendancePage from '@/pages/WorkerAttendancePage';
 import WorkerTasksPage from '@/pages/WorkerTasksPage';
+import WorkerProblemsPage from '@/pages/WorkerProblemsPage';
 import WorkerPaySlipsPage from '@/pages/WorkerPaySlipsPage';
 import WorkerAdvancesPage from '@/pages/WorkerAdvancesPage';
 import NotFoundPage from '@/pages/NotFoundPage';
@@ -136,6 +138,14 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['company_admin']}>
                 <SafetyPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/problems"
+            element={
+              <ProtectedRoute allowedRoles={['company_admin']}>
+                <ProblemsManagePage />
               </ProtectedRoute>
             }
           />
@@ -252,6 +262,14 @@ export default function App() {
             }
           />
           <Route
+            path="/manager/problems"
+            element={
+              <ProtectedRoute allowedRoles={['site_manager']}>
+                <ProblemsManagePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/manager/reports"
             element={
               <ProtectedRoute allowedRoles={['site_manager']}>
@@ -280,6 +298,14 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['worker']}>
                 <WorkerTasksPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/worker/problems"
+            element={
+              <ProtectedRoute allowedRoles={['worker']}>
+                <WorkerProblemsPage />
               </ProtectedRoute>
             }
           />

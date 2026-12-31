@@ -12,6 +12,12 @@ export const NOTIFICATION_TYPES = [
   'payment_recorded',
   'low_stock',
   'safety_incident',
+  'problem_reported',
+  'problem_assigned',
+  'problem_status_updated',
+  'problem_message',
+  'problem_resolved',
+  'problem_closed',
 ];
 
 const notificationSchema = new mongoose.Schema(
