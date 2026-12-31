@@ -1,5 +1,14 @@
 import { Link } from 'react-router-dom';
-import { User, CalendarCheck2, Banknote, Wallet, Shield, ArrowRight } from 'lucide-react';
+import {
+  User,
+  CalendarCheck2,
+  ClipboardList,
+  AlertOctagon,
+  Banknote,
+  Wallet,
+  Shield,
+  ArrowRight,
+} from 'lucide-react';
 import AppLayout from '@/components/layout/AppLayout';
 import { useAuth } from '@/context/AuthContext';
 
@@ -31,6 +40,20 @@ export default function WorkerDashboard() {
                 <CalendarCheck2 className="h-4 w-4" />
                 Scan Attendance
                 <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                to="/worker/tasks"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
+              >
+                <ClipboardList className="h-4 w-4" />
+                My Tasks
+              </Link>
+              <Link
+                to="/worker/problems"
+                className="inline-flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-medium text-rose-800 transition hover:bg-rose-100"
+              >
+                <AlertOctagon className="h-4 w-4" />
+                Report Problem
               </Link>
               <Link
                 to="/worker/advances"
@@ -71,10 +94,10 @@ export default function WorkerDashboard() {
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
               <CalendarCheck2 className="h-4 w-4 text-amber-600" />
-              Coming Next
+              Daily Site Tools
             </div>
             <p className="mt-2 text-sm text-slate-600">
-              Your assigned tasks, QR + GPS attendance check-in/out, payslips, advances, and safety reporting will appear here as later modules are built.
+              Use the menu or quick links above to scan QR + GPS attendance, update your assigned tasks, report site problems with photos, request salary advances, and download approved payslips.
             </p>
           </div>
         </div>

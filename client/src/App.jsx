@@ -278,6 +278,14 @@ export default function App() {
             }
           />
           <Route
+            path="/manager/ai"
+            element={
+              <ProtectedRoute allowedRoles={['site_manager']}>
+                <AdminAiAssistantPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/worker"
             element={
               <ProtectedRoute allowedRoles={['worker']}>

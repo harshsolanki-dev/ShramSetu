@@ -22,8 +22,17 @@ const DEFAULT_EXAMPLES = [
   'List overdue tasks and open safety incidents.',
 ];
 
+const DEFAULT_MANAGER_EXAMPLES = [
+  "Give me today's attendance summary for my assigned sites.",
+  'Which materials are low in stock at my sites?',
+  'Show delayed milestones and site progress for my sites.',
+  'List overdue tasks and open safety incidents at my sites.',
+  'Summarize open site problem reports for my assigned sites.',
+];
+
 export default function AdminAiAssistantPage() {
-  const { company } = useAuth();
+  const { user, company } = useAuth();
+  const isManager = user?.role === 'site_manager';
   const [status, setStatus] = useState(null);
   const [statusLoading, setStatusLoading] = useState(true);
   const [messages, setMessages] = useState([]);
@@ -83,7 +92,9 @@ export default function AdminAiAssistantPage() {
     askQuestion(input);
   };
 
-  const examples = status?.exampleQuestions || DEFAULT_EXAMPLES;
+  const examples =
+    status?.exampleQuestions ||
+    (isManager ? DEFAULT_MANAGER_EXAMPLES : DEFAULT_EXAMPLES);
 
   return (
     <AppLayout>
@@ -96,11 +107,19 @@ export default function AdminAiAssistantPage() {
               </h1>
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                Read-Only · Admin Only
+                {isManager ? 'Read-Only · Assigned Sites Only' : 'Read-Only · Admin Only'}
               </span>
             </div>
             <p className="mt-1 text-sm text-slate-600">
-              Ask questions about <strong>{company?.name}</strong>. All numbers are calculated by the backend from your company&apos;s records—the AI only explains them.
+              {isManager ? (
+                <>
+                  Ask questions about your assigned sites in <strong>{company?.name}</strong>. All figures come from the backend (no financial/payroll data).
+                </>
+              ) : (
+                <>
+                  Ask questions about <strong>{company?.name}</strong>. All numbers are calculated by the backend from your company&apos;s records—the AI only explains them.
+                </>
+              )}
             </p>
           </div>
           {messages.length > 0 && (
@@ -150,7 +169,9 @@ export default function AdminAiAssistantPage() {
                   Ask ShramSetu AI
                 </h2>
                 <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
-                  Uses fixed read-only backend functions for attendance, payroll, pending payments, advances, low stock, delayed milestones, overdue tasks, and open incidents.
+                  {isManager
+                    ? 'Uses fixed read-only backend functions for your assigned sites: attendance, low stock, delayed milestones, overdue tasks, open safety incidents, and site problem reports.'
+                    : 'Uses fixed read-only backend functions for attendance, payroll, pending payments, advances, low stock, delayed milestones, overdue tasks, open incidents, and site problem reports.'}
                 </p>
 
                 <div className="mt-5 flex flex-wrap justify-center gap-2">
@@ -227,7 +248,11 @@ export default function AdminAiAssistantPage() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               maxLength={600}
-              placeholder="Ask about attendance, payroll, pending salary, advances, low stock, milestones, tasks, or safety..."
+              placeholder={
+                isManager
+                  ? 'Ask about attendance, low stock, milestones, tasks, safety incidents, or site problems...'
+                  : 'Ask about attendance, payroll, pending salary, advances, low stock, milestones, tasks, safety, or site problems...'
+              }
               className="flex-1 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
             />
             <button

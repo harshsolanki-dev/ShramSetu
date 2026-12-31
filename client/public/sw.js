@@ -8,12 +8,12 @@
  * 4. Only caches public static app shell assets (icons, manifest, offline fallback, and Vite static bundles).
  */
 
-const STATIC_CACHE = 'shramsetu-static-v1';
+const STATIC_CACHE = 'shramsetu-static-v2';
 
 const PRECACHE_URLS = [
   '/offline.html',
   '/manifest.webmanifest',
-  '/icons/icon.svg',
+  '/shramsetu-icon.png',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/icon-512-maskable.png',
@@ -48,6 +48,7 @@ function isStaticPublicAsset(pathname) {
   return (
     pathname.startsWith('/assets/') ||
     pathname.startsWith('/icons/') ||
+    pathname === '/shramsetu-icon.png' ||
     pathname === '/manifest.webmanifest' ||
     pathname === '/offline.html'
   );

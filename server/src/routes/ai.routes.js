@@ -30,8 +30,9 @@ const aiChatRateLimiter = rateLimit({
 
 const router = Router();
 
-// Strictly Company Admin ONLY (Site Managers and Workers get 403).
-router.use(requireAuth, authorizeRoles('company_admin'));
+// Company Admin and Site Manager (Workers get 403).
+// Site Manager is strictly scoped to assigned sites with zero financial/payroll tools.
+router.use(requireAuth, authorizeRoles('company_admin', 'site_manager'));
 
 router.get('/status', getAiStatus);
 router.post('/chat', aiChatRateLimiter, validateBody(chatSchema), chatWithAi);

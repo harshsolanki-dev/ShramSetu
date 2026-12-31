@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { HardHat, Loader2, LogIn, Activity } from 'lucide-react';
+import { Loader2, LogIn, Activity, Eye, EyeOff } from 'lucide-react';
 import { getDashboardPath, useAuth } from '@/context/AuthContext';
+import AuthBrandPanel from '@/components/layout/AuthBrandPanel';
 
 export default function LoginPage() {
   const { user, loading, login } = useAuth();
@@ -9,6 +10,7 @@ export default function LoginPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [companyCode, setCompanyCode] = useState('');
   const [showCompanyCode, setShowCompanyCode] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -42,131 +44,170 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 py-12">
-      <div className="w-full max-w-md">
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-amber-600 text-white">
-              <HardHat className="h-6 w-6" />
-            </div>
+    <main className="flex min-h-screen bg-[#F4F6F9]">
+      <AuthBrandPanel />
+
+      <section className="flex flex-1 flex-col items-center justify-center px-4 py-10 sm:px-8">
+        <div className="w-full max-w-md">
+          {/* Mobile Brand Header */}
+          <div className="mb-6 flex items-center gap-3 lg:hidden">
+            <img
+              src="/shramsetu-icon.png"
+              alt="ShramSetu"
+              className="h-10 w-10 shrink-0 rounded-lg object-contain"
+            />
             <div>
-              <h1 className="text-xl font-bold tracking-tight text-slate-900">
-                Sign in to ShramSetu
-              </h1>
-              <p className="text-sm text-slate-500">
+              <p className="text-base font-bold tracking-tight text-slate-900">
+                ShramSetu
+              </p>
+              <p className="text-xs text-slate-500">
                 Workforce &amp; site management portal
               </p>
             </div>
           </div>
 
-          {error && (
-            <div className="mt-5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-              {error}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-            <div>
-              <label
-                htmlFor="login-email"
-                className="block text-sm font-medium text-slate-700"
-              >
-                Email address
-              </label>
-              <input
-                id="login-email"
-                type="email"
-                required
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@company.com"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+          <div className="ss-surface p-6 sm:p-8">
+            <div className="flex items-center gap-3">
+              <img
+                src="/shramsetu-icon.png"
+                alt="ShramSetu"
+                className="hidden h-10 w-10 shrink-0 rounded-lg object-contain lg:block"
               />
-            </div>
-
-            <div>
-              <label
-                htmlFor="login-password"
-                className="block text-sm font-medium text-slate-700"
-              >
-                Password
-              </label>
-              <input
-                id="login-password"
-                type="password"
-                required
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
-              />
-            </div>
-
-            {showCompanyCode ? (
               <div>
-                <label
-                  htmlFor="login-company-code"
-                  className="block text-sm font-medium text-slate-700"
-                >
-                  Company Code{' '}
-                  <span className="font-normal text-slate-400">(optional)</span>
-                </label>
-                <input
-                  id="login-company-code"
-                  type="text"
-                  value={companyCode}
-                  onChange={(e) => setCompanyCode(e.target.value.toUpperCase())}
-                  placeholder="e.g. SHRM-A1B2"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase text-slate-900 placeholder:text-slate-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
-                />
+                <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                  Sign in to ShramSetu
+                </h1>
+                <p className="mt-0.5 text-sm text-slate-600">
+                  Enter your company credentials to continue.
+                </p>
               </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setShowCompanyCode(true)}
-                className="text-xs font-medium text-amber-700 hover:text-amber-800"
-              >
-                + Use a Company Code (if email belongs to multiple companies)
-              </button>
+            </div>
+
+            {error && (
+              <div className="mt-5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+                {error}
+              </div>
             )}
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {submitting ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+              <div>
+                <label
+                  htmlFor="login-email"
+                  className="block text-xs font-semibold uppercase tracking-wide text-slate-700"
+                >
+                  Email address
+                </label>
+                <input
+                  id="login-email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@company.com"
+                  className="ss-input mt-1.5"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="login-password"
+                  className="block text-xs font-semibold uppercase tracking-wide text-slate-700"
+                >
+                  Password
+                </label>
+                <div className="relative mt-1.5">
+                  <input
+                    id="login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter your password"
+                    className="ss-input pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 transition hover:text-slate-700"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {showCompanyCode ? (
+                <div>
+                  <label
+                    htmlFor="login-company-code"
+                    className="block text-xs font-semibold uppercase tracking-wide text-slate-700"
+                  >
+                    Company Code{' '}
+                    <span className="font-normal normal-case text-slate-400">
+                      (optional)
+                    </span>
+                  </label>
+                  <input
+                    id="login-company-code"
+                    type="text"
+                    value={companyCode}
+                    onChange={(e) => setCompanyCode(e.target.value.toUpperCase())}
+                    placeholder="e.g. SHRM-A1B2"
+                    className="ss-input mt-1.5 uppercase"
+                  />
+                </div>
               ) : (
-                <LogIn className="h-4 w-4" />
+                <button
+                  type="button"
+                  onClick={() => setShowCompanyCode(true)}
+                  className="text-xs font-medium text-slate-600 underline decoration-slate-300 underline-offset-4 transition hover:text-[#EA580C] hover:decoration-orange-400"
+                >
+                  Use a Company Code (if email belongs to multiple companies)
+                </button>
               )}
-              {submitting ? 'Signing in...' : 'Sign in'}
-            </button>
-          </form>
 
-          <p className="mt-6 text-center text-sm text-slate-600">
-            New construction company?{' '}
+              <button
+                type="submit"
+                disabled={submitting}
+                className="ss-btn-primary mt-2 w-full py-2.5"
+              >
+                {submitting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <LogIn className="h-4 w-4" />
+                )}
+                {submitting ? 'Signing in...' : 'Sign in'}
+              </button>
+            </form>
+
+            <div className="mt-6 border-t border-slate-200 pt-5 text-center text-sm text-slate-600">
+              New construction company?{' '}
+              <Link
+                to="/register"
+                className="font-semibold text-[#EA580C] transition hover:text-[#C2410C]"
+              >
+                Register company
+              </Link>
+            </div>
+          </div>
+
+          <div className="mt-5 text-center">
             <Link
-              to="/register"
-              className="font-semibold text-amber-700 hover:text-amber-800"
+              to="/health"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 transition hover:text-slate-900"
             >
-              Register company
+              <Activity className="h-3.5 w-3.5" />
+              System health status
             </Link>
-          </p>
+          </div>
         </div>
-
-        <div className="mt-4 text-center">
-          <Link
-            to="/health"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-amber-700"
-          >
-            <Activity className="h-3.5 w-3.5" />
-            System health check
-          </Link>
-        </div>
-      </div>
+      </section>
     </main>
   );
 }

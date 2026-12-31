@@ -150,20 +150,47 @@ export const AI_TOOL_DECLARATIONS = [
   },
 ];
 
+export const SITE_MANAGER_TOOL_NAMES = [
+  'get_attendance_summary',
+  'get_low_stock_items',
+  'get_delayed_milestones',
+  'get_overdue_tasks',
+  'get_open_incidents',
+  'get_problem_reports_summary',
+];
+
+const SITE_MANAGER_TOOL_SET = new Set(SITE_MANAGER_TOOL_NAMES);
+
+export function getAllowedAiToolDeclarations(role = 'company_admin') {
+  if (role === 'site_manager') {
+    return AI_TOOL_DECLARATIONS.filter((d) => SITE_MANAGER_TOOL_SET.has(d.name));
+  }
+  return AI_TOOL_DECLARATIONS;
+}
+
+export function getAllowedAiToolNames(role = 'company_admin') {
+  if (role === 'site_manager') {
+    return [...SITE_MANAGER_TOOL_NAMES];
+  }
+  return Object.keys(HANDLERS);
+}
+
 const HANDLERS = {
-  async get_attendance_summary(companyId, args = {}) {
+  async get_attendance_summary(companyId, args = {}, scope = {}) {
     const todayIST = getISTDateString(new Date());
-    const activeWorkerCount = await Worker.countDocuments({
-      companyId,
-      status: 'active',
-    });
+    const siteFilter = Array.isArray(scope.assignedSiteIds)
+      ? { $in: scope.assignedSiteIds }
+      : null;
+
+    const workerQuery = { companyId, status: 'active' };
+    if (siteFilter) workerQuery.assignedSiteId = siteFilter;
+    const activeWorkerCount = await Worker.countDocuments(workerQuery);
 
     if (args.month && /^\d{4}-\d{2}$/.test(String(args.month).trim())) {
       const month = normalizeMonth(args.month);
-      const records = await Attendance.find({
-        companyId,
-        date: { $regex: `^${month}-` },
-      })
+      const attQuery = { companyId, date: { $regex: `^${month}-` } };
+      if (siteFilter) attQuery.siteId = siteFilter;
+      const records = await Attendance.find(attQuery)
         .populate('siteId', 'name')
         .select('status isLate hoursWorked checkIn checkOut siteId');
 
@@ -204,7 +231,9 @@ const HANDLERS = {
     }
 
     const date = normalizeDate(args.date || todayIST);
-    const records = await Attendance.find({ companyId, date })
+    const dayQuery = { companyId, date };
+    if (siteFilter) dayQuery.siteId = siteFilter;
+    const records = await Attendance.find(dayQuery)
       .populate('siteId', 'name')
       .select('status isLate hoursWorked siteId');
 
@@ -413,8 +442,12 @@ const HANDLERS = {
     };
   },
 
-  async get_low_stock_items(companyId) {
-    const stocks = await SiteStock.find({ companyId })
+  async get_low_stock_items(companyId, _args = {}, scope = {}) {
+    const stockQuery = { companyId };
+    if (Array.isArray(scope.assignedSiteIds)) {
+      stockQuery.siteId = { $in: scope.assignedSiteIds };
+    }
+    const stocks = await SiteStock.find(stockQuery)
       .populate('materialId', 'name unit category minStockLevel')
       .populate('siteId', 'name')
       .sort({ quantity: 1 });
@@ -441,13 +474,19 @@ const HANDLERS = {
     };
   },
 
-  async get_delayed_milestones(companyId) {
+  async get_delayed_milestones(companyId, _args = {}, scope = {}) {
     const todayIST = getISTDateString(new Date());
+    const siteQuery = { companyId, isArchived: false };
+    const msQuery = { companyId };
+    if (Array.isArray(scope.assignedSiteIds)) {
+      siteQuery._id = { $in: scope.assignedSiteIds };
+      msQuery.siteId = { $in: scope.assignedSiteIds };
+    }
     const [sites, milestones] = await Promise.all([
-      Site.find({ companyId, isArchived: false })
+      Site.find(siteQuery)
         .populate('projectId', 'name')
         .select('_id name projectId'),
-      Milestone.find({ companyId })
+      Milestone.find(msQuery)
         .populate('siteId', 'name')
         .populate('projectId', 'name')
         .select('title siteId projectId deadline weight status')
@@ -514,12 +553,16 @@ const HANDLERS = {
     };
   },
 
-  async get_overdue_tasks(companyId) {
+  async get_overdue_tasks(companyId, _args = {}, scope = {}) {
     const todayIST = getISTDateString(new Date());
-    const tasks = await Task.find({
+    const taskQuery = {
       companyId,
       status: { $ne: 'Completed' },
-    })
+    };
+    if (Array.isArray(scope.assignedSiteIds)) {
+      taskQuery.siteId = { $in: scope.assignedSiteIds };
+    }
+    const tasks = await Task.find(taskQuery)
       .populate('siteId', 'name')
       .populate('assignedWorkerIds', 'name workerCode')
       .select('title siteId priority deadline status assignedWorkerIds')
@@ -558,11 +601,15 @@ const HANDLERS = {
     };
   },
 
-  async get_open_incidents(companyId) {
-    const incidents = await SafetyIncident.find({
+  async get_open_incidents(companyId, _args = {}, scope = {}) {
+    const incQuery = {
       companyId,
       status: 'Open',
-    })
+    };
+    if (Array.isArray(scope.assignedSiteIds)) {
+      incQuery.siteId = { $in: scope.assignedSiteIds };
+    }
+    const incidents = await SafetyIncident.find(incQuery)
       .populate('siteId', 'name')
       .select('incidentDate siteId severity description correctiveAction assignedPerson')
       .sort({ incidentDate: -1 })
@@ -581,8 +628,12 @@ const HANDLERS = {
     };
   },
 
-  async get_problem_reports_summary(companyId) {
-    const reports = await ProblemReport.find({ companyId })
+  async get_problem_reports_summary(companyId, _args = {}, scope = {}) {
+    const probQuery = { companyId };
+    if (Array.isArray(scope.assignedSiteIds)) {
+      probQuery.siteId = { $in: scope.assignedSiteIds };
+    }
+    const reports = await ProblemReport.find(probQuery)
       .populate('siteId', 'name')
       .select(
         'title siteId category status aiAnalysis.category aiAnalysis.severity aiAnalysis.isDangerous adminReview.correctedCategory adminReview.correctedSeverity createdAt'
@@ -643,13 +694,25 @@ const HANDLERS = {
 
 export const ALLOWED_AI_TOOL_NAMES = Object.keys(HANDLERS);
 
-export async function executeWhitelistedAiTool(toolName, companyId, rawArgs = {}) {
+export async function executeWhitelistedAiTool(
+  toolName,
+  companyId,
+  rawArgs = {},
+  scope = {}
+) {
+  const role = scope.role || 'company_admin';
+  if (role === 'site_manager' && !SITE_MANAGER_TOOL_SET.has(toolName)) {
+    return {
+      error:
+        'Access denied: Site Managers cannot access payroll, salary payments, advances, or financial data.',
+    };
+  }
   const fn = HANDLERS[toolName];
   if (!fn) {
     return {
       error: `Tool "${toolName}" is not permitted. Only read-only summary functions are allowed.`,
     };
   }
-  // companyId is ALWAYS bound from the authenticated admin — never from rawArgs!
-  return fn(companyId, rawArgs || {});
+  // companyId & assignedSiteIds are ALWAYS bound from the authenticated user — never from rawArgs!
+  return fn(companyId, rawArgs || {}, scope);
 }
