@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import {
   User,
   CalendarCheck2,
+  CalendarOff,
   ClipboardList,
   AlertOctagon,
   Banknote,
@@ -40,6 +41,13 @@ export default function WorkerDashboard() {
                 <CalendarCheck2 className="h-4 w-4" />
                 Scan Attendance
                 <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                to="/worker/leaves"
+                className="inline-flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-4 py-2 text-sm font-medium text-sky-800 transition hover:bg-sky-100"
+              >
+                <CalendarOff className="h-4 w-4" />
+                Leave
               </Link>
               <Link
                 to="/worker/tasks"

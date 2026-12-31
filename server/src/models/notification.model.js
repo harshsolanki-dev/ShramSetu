@@ -18,6 +18,10 @@ export const NOTIFICATION_TYPES = [
   'problem_message',
   'problem_resolved',
   'problem_closed',
+  'leave_requested',
+  'leave_approved',
+  'leave_rejected',
+  'leave_cancelled',
 ];
 
 const notificationSchema = new mongoose.Schema(

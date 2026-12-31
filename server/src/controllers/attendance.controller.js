@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import Attendance from '../models/attendance.model.js';
 import AuditLog from '../models/auditLog.model.js';
 import Company from '../models/company.model.js';
+import LeaveRequest from '../models/leaveRequest.model.js';
 import Site from '../models/site.model.js';
 import Worker from '../models/worker.model.js';
 import { notifyWorkerAttendanceMarked } from '../services/notification.service.js';
@@ -303,12 +304,32 @@ export async function checkIn(req, res) {
   });
 
   if (existing) {
+    if (existing.status === 'leave') {
+      throw new AppError(
+        409,
+        `You are on approved leave today (${today}). Attendance check-in is blocked on leave days.`
+      );
+    }
     if (existing.checkIn?.time) {
       throw new AppError(409, 'You have already checked in today.');
     }
     throw new AppError(
       409,
       `Attendance for today is already recorded as "${existing.status}". Ask your Site Manager or Admin to update it if needed.`
+    );
+  }
+
+  const approvedLeaveToday = await LeaveRequest.findOne({
+    companyId: req.companyId,
+    workerId: worker._id,
+    status: 'Approved',
+    dates: today,
+  }).select('leaveType fromDate toDate');
+
+  if (approvedLeaveToday) {
+    throw new AppError(
+      409,
+      `You are on approved ${approvedLeaveToday.leaveType} leave today (${today}). Attendance check-in is blocked on leave days.`
     );
   }
 
@@ -546,6 +567,7 @@ export async function getDailyAttendance(req, res) {
     present: 0,
     half_day: 0,
     absent: 0,
+    leave: 0,
     unmarked: 0,
     lateCount: 0,
   };
@@ -555,6 +577,7 @@ export async function getDailyAttendance(req, res) {
       if (row.attendance.status === 'present') summary.present += 1;
       else if (row.attendance.status === 'half_day') summary.half_day += 1;
       else if (row.attendance.status === 'absent') summary.absent += 1;
+      else if (row.attendance.status === 'leave') summary.leave += 1;
       if (row.attendance.isLate) summary.lateCount += 1;
     }
   }

@@ -226,7 +226,11 @@ export default function TasksManagePage() {
             body: payload,
           });
       setShowForm(false);
-      setNotice(data.message);
+      const warnText =
+        Array.isArray(data.warnings) && data.warnings.length > 0
+          ? ` ${data.warnings.join(' ')}`
+          : '';
+      setNotice(`${data.message}${warnText}`);
       await loadTasks();
     } catch (err) {
       setError(err.message || 'Could not save task.');

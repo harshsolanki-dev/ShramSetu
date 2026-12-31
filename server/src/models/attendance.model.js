@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 
-export const ATTENDANCE_STATUSES = ['present', 'half_day', 'absent'];
+export const ATTENDANCE_STATUSES = ['present', 'half_day', 'absent', 'leave'];
 export const ATTENDANCE_METHODS = ['qr_gps', 'manual'];
 
 const punchSchema = new mongoose.Schema(

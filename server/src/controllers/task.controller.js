@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import Attendance from '../models/attendance.model.js';
 import AuditLog from '../models/auditLog.model.js';
+import LeaveRequest from '../models/leaveRequest.model.js';
 import Site from '../models/site.model.js';
 import Task, { TASK_PRIORITIES, TASK_STATUSES } from '../models/task.model.js';
 import Worker from '../models/worker.model.js';
@@ -439,6 +440,33 @@ export async function getTaskById(req, res) {
   return res.json({ task: serializeTask(task) });
 }
 
+async function getApprovedLeaveWarningsForTask({
+  companyId,
+  workerIds,
+  deadline,
+}) {
+  if (!Array.isArray(workerIds) || workerIds.length === 0 || !deadline) {
+    return [];
+  }
+  const deadlineStr = getISTDateString(new Date(deadline));
+  const overlappingLeaves = await LeaveRequest.find({
+    companyId,
+    workerId: { $in: workerIds },
+    status: 'Approved',
+    dates: deadlineStr,
+  })
+    .populate('workerId', 'name workerCode')
+    .select('workerId fromDate toDate leaveType');
+
+  return overlappingLeaves.map((l) => {
+    const wName = l.workerId?.name || 'Worker';
+    const wCode = l.workerId?.workerCode ? ` (${l.workerId.workerCode})` : '';
+    const range =
+      l.fromDate === l.toDate ? l.fromDate : `${l.fromDate} to ${l.toDate}`;
+    return `Warning: ${wName}${wCode} is on approved ${l.leaveType} leave (${range}), which includes this task's deadline (${deadlineStr}).`;
+  });
+}
+
 // --- Admin / Site Manager: Create Task ---
 export async function createTask(req, res) {
   const {
@@ -503,8 +531,15 @@ export async function createTask(req, res) {
   });
   await notifyOverdueTaskAlert({ companyId: req.companyId, task });
 
+  const warnings = await getApprovedLeaveWarningsForTask({
+    companyId: req.companyId,
+    workerIds: validWorkerIds,
+    deadline: task.deadline,
+  });
+
   return res.status(201).json({
     message: 'Task created successfully.',
+    warnings,
     task: serializeTask(task),
   });
 }
@@ -607,8 +642,15 @@ export async function updateTask(req, res) {
   });
   await notifyOverdueTaskAlert({ companyId: req.companyId, task });
 
+  const warnings = await getApprovedLeaveWarningsForTask({
+    companyId: req.companyId,
+    workerIds: validWorkerIds,
+    deadline: task.deadline,
+  });
+
   return res.json({
     message: 'Task updated successfully.',
+    warnings,
     task: serializeTask(task),
   });
 }

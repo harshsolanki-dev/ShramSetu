@@ -488,3 +488,127 @@ export async function notifyProblemEvent({
     console.error('[NOTIFICATION ERROR]', err.message);
   }
 }
+
+export async function notifyLeaveEvent({ companyId, leave, event, actorUser }) {
+  try {
+    const leaveId = String(leave._id || leave.id);
+    const workerName = leave.workerId?.name || 'Worker';
+    const workerUserId = leave.workerId?.userId || leave.userId || null;
+    const siteId = leave.siteId?._id || leave.siteId;
+    const siteName = leave.siteId?.name || 'Site';
+    const dateRange =
+      leave.fromDate === leave.toDate
+        ? leave.fromDate
+        : `${leave.fromDate} to ${leave.toDate}`;
+
+    const [adminIds, managerId] = await Promise.all([
+      getActiveAdminIds(companyId),
+      getAssignedManagerIdForSite(companyId, siteId),
+    ]);
+
+    if (event === 'requested') {
+      const title = 'New Leave Request';
+      const message = `${workerName} requested ${leave.leaveType} leave (${dateRange}) at ${siteName}.`;
+      const tasks = [];
+      if (adminIds.length > 0) {
+        tasks.push(
+          createAndEmitNotifications({
+            companyId,
+            recipientIds: adminIds,
+            type: 'leave_requested',
+            title,
+            message,
+            link: `/admin/leaves?highlight=${leaveId}`,
+          })
+        );
+      }
+      if (managerId && !adminIds.includes(managerId)) {
+        tasks.push(
+          createAndEmitNotifications({
+            companyId,
+            recipientIds: [managerId],
+            type: 'leave_requested',
+            title,
+            message,
+            link: `/manager/leaves?highlight=${leaveId}`,
+          })
+        );
+      }
+      await Promise.all(tasks);
+      return;
+    }
+
+    if (event === 'cancelled') {
+      const title = 'Leave Request Cancelled';
+      const message = `${workerName} cancelled their ${leave.leaveType} leave request (${dateRange}) at ${siteName}.`;
+      const tasks = [];
+      if (adminIds.length > 0) {
+        tasks.push(
+          createAndEmitNotifications({
+            companyId,
+            recipientIds: adminIds,
+            type: 'leave_cancelled',
+            title,
+            message,
+            link: `/admin/leaves?highlight=${leaveId}`,
+          })
+        );
+      }
+      if (managerId && !adminIds.includes(managerId)) {
+        tasks.push(
+          createAndEmitNotifications({
+            companyId,
+            recipientIds: [managerId],
+            type: 'leave_cancelled',
+            title,
+            message,
+            link: `/manager/leaves?highlight=${leaveId}`,
+          })
+        );
+      }
+      await Promise.all(tasks);
+      return;
+    }
+
+    if (event === 'approved' || event === 'rejected') {
+      const isApproved = event === 'approved';
+      const type = isApproved ? 'leave_approved' : 'leave_rejected';
+      const title = isApproved ? 'Leave Request Approved' : 'Leave Request Rejected';
+      const workerMsg = isApproved
+        ? `Your ${leave.leaveType} leave (${dateRange}) was approved by ${actorUser?.name || 'Supervisor'}.`
+        : `Your ${leave.leaveType} leave (${dateRange}) was rejected. Reason: ${leave.rejectionReason || 'Not specified'}`;
+
+      const tasks = [];
+      if (workerUserId) {
+        tasks.push(
+          createAndEmitNotifications({
+            companyId,
+            recipientIds: [String(workerUserId)],
+            type,
+            title,
+            message: workerMsg,
+            link: `/worker/leaves?highlight=${leaveId}`,
+          })
+        );
+      }
+
+      // If a Site Manager decided, notify Company Admin(s) too
+      if (actorUser?.role === 'site_manager' && adminIds.length > 0) {
+        const adminMsg = `Site Manager ${actorUser.name} ${event} ${workerName}'s ${leave.leaveType} leave (${dateRange}) at ${siteName}.`;
+        tasks.push(
+          createAndEmitNotifications({
+            companyId,
+            recipientIds: adminIds,
+            type,
+            title: `Manager ${isApproved ? 'Approved' : 'Rejected'} Leave`,
+            message: adminMsg,
+            link: `/admin/leaves?highlight=${leaveId}`,
+          })
+        );
+      }
+      await Promise.all(tasks);
+    }
+  } catch (err) {
+    console.error('[NOTIFICATION ERROR]', err.message);
+  }
+}

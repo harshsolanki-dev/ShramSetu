@@ -17,6 +17,7 @@ import InventoryPage from '@/pages/InventoryPage';
 import ProgressPage from '@/pages/ProgressPage';
 import SafetyPage from '@/pages/SafetyPage';
 import ProblemsManagePage from '@/pages/ProblemsManagePage';
+import LeaveRequestsPage from '@/pages/LeaveRequestsPage';
 import ReportsPage from '@/pages/ReportsPage';
 import AdminAiAssistantPage from '@/pages/AdminAiAssistantPage';
 import AdminPayrollPage from '@/pages/AdminPayrollPage';
@@ -30,6 +31,7 @@ import WorkerProfilePage from '@/pages/WorkerProfilePage';
 import WorkerAttendancePage from '@/pages/WorkerAttendancePage';
 import WorkerTasksPage from '@/pages/WorkerTasksPage';
 import WorkerProblemsPage from '@/pages/WorkerProblemsPage';
+import WorkerLeavePage from '@/pages/WorkerLeavePage';
 import WorkerPaySlipsPage from '@/pages/WorkerPaySlipsPage';
 import WorkerAdvancesPage from '@/pages/WorkerAdvancesPage';
 import NotFoundPage from '@/pages/NotFoundPage';
@@ -146,6 +148,14 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['company_admin']}>
                 <ProblemsManagePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/leaves"
+            element={
+              <ProtectedRoute allowedRoles={['company_admin']}>
+                <LeaveRequestsPage />
               </ProtectedRoute>
             }
           />
@@ -270,6 +280,14 @@ export default function App() {
             }
           />
           <Route
+            path="/manager/leaves"
+            element={
+              <ProtectedRoute allowedRoles={['site_manager']}>
+                <LeaveRequestsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/manager/reports"
             element={
               <ProtectedRoute allowedRoles={['site_manager']}>
@@ -314,6 +332,14 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['worker']}>
                 <WorkerProblemsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/worker/leaves"
+            element={
+              <ProtectedRoute allowedRoles={['worker']}>
+                <WorkerLeavePage />
               </ProtectedRoute>
             }
           />

@@ -1,0 +1,14 @@
+{
+  "name": "shramsetu-demo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "record": "node run-demo.mjs",
+    "screenshots": "node capture-screenshots.mjs"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "playwright": "^1.52.0"
+  }
+}

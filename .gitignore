@@ -2,6 +2,7 @@
 node_modules/
 client/node_modules/
 server/node_modules/
+demo/node_modules/
 
 # Environment files
 .env
@@ -9,6 +10,10 @@ server/node_modules/
 .env.*.local
 client/.env
 server/.env
+demo/.env
+
+# Demo recordings
+demo/videos/
 
 # Build outputs
 client/dist/

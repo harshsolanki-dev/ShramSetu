@@ -11,6 +11,7 @@ import aiRoutes from './routes/ai.routes.js';
 import attendanceRoutes from './routes/attendance.routes.js';
 import healthRoutes from './routes/health.routes.js';
 import inventoryRoutes from './routes/inventory.routes.js';
+import leaveRoutes from './routes/leave.routes.js';
 import milestoneRoutes from './routes/milestone.routes.js';
 import notificationRoutes from './routes/notification.routes.js';
 import paymentRoutes from './routes/payment.routes.js';
@@ -66,6 +67,7 @@ app.use('/api/reports', requireDbConnected, reportRoutes);
 app.use('/api/ai', requireDbConnected, aiRoutes);
 app.use('/api/notifications', requireDbConnected, notificationRoutes);
 app.use('/api/problems', requireDbConnected, problemRoutes);
+app.use('/api/leaves', requireDbConnected, leaveRoutes);
 
 app.use((req, res) => {
   res.status(404).json({
